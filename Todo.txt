@@ -1,0 +1,64 @@
+tsy afaka manao vente raha tsisy stock, ary tsisy stock raha tsisy achat
+
+
+workflow:
+
+achat: 
+    1- demande d'achat (expression de besoin) avec any am service na departement concerne (exprimen utilisateur de service/departement/direction)
+    2- validation CHEF HIERARCHIQUE (direction service/ chef comptable) defini par montant (si montant < 100k (parametrable) afaka validen chef comptable, sinon tsy maintsy validen directeur financier) 
+    3- validation service/direction achat (utilisateur ao am service achat mconsulte ao am magasinier oe mbola misy ve reto zavatra asaina vidina reto)
+        => (si oui) raha misy de tapitra hatreo le demande d'achat, de alefa any amle mila anazy le misy ao am stock
+        (ny service achat zany tokony mahalala en temps reel ny stock misy ao)
+        => (si non) miconsulte fournisseur le service achat (Ny fournisseur a consulter tsy mahazo latsaka ny 3, atao saisie ao anaty systeme ny offre azo par rapport am proforma avy any am fournisseur, de ny systeme tokony mamoka oe iza no mora indrindra. => ny systeme izany no mpropose choix)
+        mametraka seuil ana difference de prix, difference de delai livraison, difference de delai de paiement
+
+        ex1:
+            raha mitovy ny prix, de ze livre aloha no raisina
+            raha mitovy ny prix sy ny delai de livraison, de ze delai de paiement ela ndrindra no raisina
+
+        mila asina priorite amreo (oe ny fahatongavana ve?, ny vola dispo? sa ny prix?)
+        mdefinir priorite sur la disponibilite: demandeur et achat
+        mdefinir priorite sur la marge et le paiement: finance
+
+            ==> impliquer la direction general au choix, selon la priorite (izy no manao decision choix final), ny systeme zany tokony manome difference de prix, difference de delai de livraision, difference de delai de paiement entre les differents fournisseurs. mamoaka KPI sur la difference de prix (atao par rapport anle montant total fa tsy par rapport anle pu), difference de delai de livraison, difference de delai de paiement
+
+        fa ny direction general foana no mediateur final (izy no tompony decision farany)
+
+        4- rehefa fantatra le choix, de alefa any am direction financiere ()
+        5- validation direction general (manao choix ny directeur general)
+        6- vita ny choix an direction general , mivoaka ny bon de commande BC (ataonle demandeur)
+        7- tonga ny entana, mivoaka ny bon de reception BR ataonle receptionneur
+        8- parfois, possible misy BL (bon de livraison) ataonle livreur
+
+        => BL = BR (que ce soit en quantite et en qualite)
+
+        misy cas ty:
+            raha micommande souris 10 za, de 5 ihany no tonga (ty ny tsara atao, satria afaka manao tsika oe 5 no reste a livrer zany)
+                                        , de 20 no tonga (ty lasa manadala fotsiny, lasa tsy maintsy manao bon de retour)
+
+
+    Controle tokony ataon'ny systeme miainga avy eo am bon de commande?
+    -> ny entana commandena ve tonga?
+    -> ny tonga ve misy facture?
+    -> ny facture tonga ve le entana nicommandena?
+    -> avy ao amin'ny bon de reception (a saisir) no manamboatra an le bon de retour
+    -> zay zavatra rehetra tonga tokony enregistrer-na anaty systeme daoly pour tracer l'historique
+
+    cas: 
+        - nicommande souris 10, ny tonga souris 5 miaraka am facture anle souris 10 
+        - nicommande souris 10, fa ny tonga usb 10, de manao bon de retour hamerenana anle entana
+        - --//--              , fa ny tonga souris 8 etat recevable et souris 2 etat non recevable, de manao bon de retour ho anle souris 2
+        - nanafatra 10 de tonga 10 payes. Ref nampiasaina le izy de maty ny 2. Ny atao: ananana ny ligne an le commande de ref cliquer-na iny de mipotra ny pop up de reclamation alefa email 
+        - commande 10, tonga 20 fa 15 no recevable (produits sarotra hita le izy) de noraisina ilay izy: tsy misy reliquat(entana zay mbola tsy tonga) satria surplus le izy fa ny facture azo ho an le 15 no aloha satria iny no no-accepter-na
+        - ra ni-commande sucre blsnc 4t ohatra nefa ny tonga  4t marron, miteny ny fournisseur oe soloiny le marron apres 1 semaine. Raisina daoly iany le izy fa anaty stock atao en quarantaine aloha satria mety ho ampiasaina iany le izy any aoriana (misy karazany 2 ny stock: tonga de ampiasaina/quarantaine)
+
+        
+
+achat matiere premiere: ny departement/service achat no manao demande d'achat (ex: demande d'achat de farine)
+achat hors matiere premiere: manaraka anle circuit (1,2,3,... ambony io)
+
+PROFORMA (devis/future facture)
+
+dans offre fournisseur misy prix, delai de livraison, delai de paiement
+
+integration amin le projet rh
