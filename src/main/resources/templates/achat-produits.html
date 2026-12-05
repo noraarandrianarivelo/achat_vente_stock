@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Produits | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('produits')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Produits</h1>
+            <a th:href="@{/achats/produits/nouveau}">Créer un produit</a>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p th:if="${#lists.isEmpty(produits)}">Aucun produit enregistré.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(produits)}"
+             role="region" aria-label="Liste des produits" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Nom</th>
+                    <th scope="col">Catégorie</th>
+                    <th scope="col">Unité</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="produit : ${produits}">
+                    <th scope="row" th:text="${produit.nom}"></th>
+                    <td th:text="${produit.matierePremiere ? 'Matière première' : 'Autre produit'}"></td>
+                    <td th:text="${produit.unite}"></td>
+                    <td th:text="${produit.actif ? 'Actif' : 'Archivé'}"></td>
+                    <td>
+                        <th:block th:if="${produit.actif}">
+                            <a th:href="@{/achats/produits/{id}/modifier(id=${produit.id})}">Modifier</a>
+                            <form method="post" th:action="@{/achats/produits/{id}/archiver(id=${produit.id})}">
+                                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                                <button type="submit">Archiver</button>
+                            </form>
+                        </th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>

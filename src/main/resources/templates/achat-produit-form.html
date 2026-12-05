@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fiche produit | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('produits')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1 th:text="${idProduit == null ? 'Créer un produit' : 'Modifier le produit'}"></h1>
+            <a th:href="@{/achats/produits}">Retour aux produits</a>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <section class="besoin-card">
+            <form class="besoin-form" method="post"
+                  th:action="${idProduit == null} ? @{/achats/produits} : @{/achats/produits/{id}(id=${idProduit})}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <div class="form-group">
+                    <label for="nom">Nom du produit</label>
+                    <input id="nom" name="nom" required maxlength="150" th:value="${nom}">
+                </div>
+                <div class="form-group">
+                    <label for="unite">Unité</label>
+                    <input id="unite" name="unite" required maxlength="30" th:value="${unite}">
+                </div>
+                <div class="form-group">
+                    <label for="matierePremiere">Catégorie</label>
+                    <select id="matierePremiere" name="matierePremiere">
+                        <option value="false" th:selected="${!matierePremiere}">Autre produit</option>
+                        <option value="true" th:selected="${matierePremiere}">Matière première</option>
+                    </select>
+                </div>
+                <button type="submit">Enregistrer</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

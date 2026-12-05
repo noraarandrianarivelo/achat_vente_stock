@@ -24,14 +24,29 @@ public class Produit {
     @Column(name = "est_matiere_premiere", nullable = false)
     private boolean estMatierePremiere;
 
+    @Column(nullable = false)
+    private boolean actif = true;
+
     protected Produit() {
     }
 
     public Produit(Integer id, String nom, String unite, boolean estMatierePremiere) {
         this.id = id;
+        modifier(nom, unite, estMatierePremiere);
+    }
+
+    public void modifier(String nom, String unite, boolean estMatierePremiere) {
         this.nom = nom;
         this.unite = unite;
         this.estMatierePremiere = estMatierePremiere;
+    }
+
+    public boolean isActif() {
+        return actif;
+    }
+
+    public void archiver() {
+        actif = false;
     }
 
     public Integer getId() {

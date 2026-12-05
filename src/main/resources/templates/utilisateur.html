@@ -24,6 +24,10 @@
             <a class="nav-link" th:href="@{/besoins/nouveau}">Créer un besoin</a>
             <a class="nav-link" th:if="${session.role == 'CHEF_DEPARTEMENT'}"
                th:href="@{/besoins/en-attente}">Voir les besoins en attente</a>
+            <th:block th:if="${session.role == 'ACHETEUR'}">
+                <a class="nav-link" th:href="@{/achats/produits}">Gérer les produits</a>
+                <a class="nav-link" th:href="@{/achats/besoins}">Besoins approuvés</a>
+            </th:block>
         </nav>
 
         <form th:action="@{/logout}" method="post" class="logout-form">

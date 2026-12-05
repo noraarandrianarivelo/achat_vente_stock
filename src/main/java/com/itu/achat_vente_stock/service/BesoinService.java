@@ -40,9 +40,9 @@ public class BesoinService {
             return List.of();
         }
         if ("Achats".equalsIgnoreCase(utilisateur.getDepartement().getNom())) {
-            return produits.findAll(Sort.by("nom"));
+            return produits.findAll(Sort.by("nom")).stream().filter(Produit::isActif).toList();
         }
-        return produits.findByEstMatierePremiereFalse(Sort.by("nom"));
+        return produits.findByEstMatierePremiereFalse(Sort.by("nom")).stream().filter(Produit::isActif).toList();
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +110,7 @@ public class BesoinService {
 
         var demandeur = utilisateurs.findById(utilisateurId)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable. Reconnectez-vous."));
-        var produit = produits.findById(produitId)
+        var produit = produits.findById(produitId).filter(Produit::isActif)
                 .orElseThrow(() -> new IllegalArgumentException("Le produit sélectionné n'existe pas."));
         if (produit.isMatierePremiere() && !"Achats".equalsIgnoreCase(demandeur.getDepartement().getNom())) {
             throw new IllegalArgumentException("Seul le département Achats peut demander des matières premières.");

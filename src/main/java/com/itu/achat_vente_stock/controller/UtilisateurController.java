@@ -1,5 +1,7 @@
 package com.itu.achat_vente_stock.controller;
 
+import java.util.UUID;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
@@ -48,6 +50,7 @@ public class UtilisateurController {
         request.changeSessionId();
         session.setAttribute("utilisateurId", utilisateur.getId());
         session.setAttribute("role", utilisateur.getRole().getNom());
+        session.setAttribute("jetonAchat", UUID.randomUUID().toString());
         return "redirect:/utilisateur/" + utilisateur.getId();
     }
 
