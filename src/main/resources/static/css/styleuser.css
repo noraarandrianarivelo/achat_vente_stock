@@ -1,0 +1,277 @@
+/* =========================
+   PROFILE PAGE
+   ========================= */
+
+.profil-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 100vh;
+}
+
+/* Sidebar */
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    padding: 32px 24px;
+    background: linear-gradient(145deg, #0f172a, #1e3a8a);
+    color: white;
+}
+
+.sidebar-description {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #94a3b8;
+}
+
+.navigation {
+    margin-top: 60px;
+}
+
+.nav-label {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    color: #93c5fd;
+}
+
+.nav-link {
+    display: block;
+    padding: 14px 18px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 14px;
+    transition: 0.2s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    background: #ffffff15;
+    color: white;
+}
+
+.logout-form {
+    margin-top: auto;
+}
+
+.logout-btn {
+    background: #ffffff10;
+    border: 1px solid #ffffff25;
+}
+
+.logout-btn:hover {
+    background: #dc2626;
+}
+
+/* Main content */
+
+.profil-main {
+    display: block;
+    padding: 48px;
+    background: #f1f5f9;
+}
+
+.profil-header {
+    margin-bottom: 32px;
+}
+
+.profil-header p {
+    color: #64748b;
+    margin-top: 8px;
+}
+
+/* Profile card */
+
+.profil-card {
+    max-width: 900px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 5px 25px #0f172a08;
+}
+
+.profil-cover {
+    height: 130px;
+    background: linear-gradient(120deg, #1e3a8a, #2563eb);
+}
+
+.profil-content {
+    padding: 0 32px 36px;
+}
+
+.avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 92px;
+    height: 92px;
+    margin-top: -46px;
+    margin-bottom: 18px;
+    border: 5px solid white;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 36px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.profil-content h2 {
+    font-size: 26px;
+    margin-bottom: 12px;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 7px 12px;
+    border-radius: 20px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.profil-content hr {
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    margin: 28px 0;
+}
+
+.profil-content h3 {
+    font-size: 17px;
+    margin-bottom: 24px;
+}
+
+/* Personal information */
+
+.profil-infos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.info-item {
+    padding: 18px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.info-item dt {
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.info-item dd {
+    font-size: 15px;
+    font-weight: 600;
+    color: #172033;
+    overflow-wrap: anywhere;
+}
+
+.profil-footer {
+    margin-top: 32px;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+
+    .profil-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        padding: 24px;
+    }
+
+    .navigation {
+        margin-top: 24px;
+    }
+
+    .profil-main {
+        padding: 24px 16px;
+    }
+
+    .profil-infos {
+        grid-template-columns: 1fr;
+    }
+
+    .profil-content {
+        padding: 0 20px 24px;
+    }
+
+}
+
+/* Flat color theme */
+
+.sidebar {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.profil-main {
+    background: #ffffff;
+    color: #0f172a;
+}
+
+.profil-cover {
+    background: #2563eb;
+}
+
+.profil-card {
+    background: #ffffff;
+    box-shadow: none;
+    border: 1px solid #e2e8f0;
+}
+
+.avatar {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.role-badge {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.info-item {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.logout-btn {
+    background: transparent;
+    border: 1px solid #ffffff;
+    color: #ffffff;
+}
+
+.logout-btn:hover {
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* Login page */
+
+.bandeau {
+    background: #0f172a;
+}
+
+.bandeau::before {
+    display: none;
+}
