@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion | Achat · Vente · Stock</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<div class="login-container">
+
+    <aside class="bandeau">
+        <div class="marque">AVS<span>.</span></div>
+
+        <div class="presentation">
+            <span class="badge">GESTION COMMERCIALE</span>
+            <h2>Gérez vos achats.<br>Maîtrisez vos stocks.</h2>
+            <p>
+                Une plateforme centralisée pour simplifier
+                vos opérations et votre gestion quotidienne.
+            </p>
+        </div>
+
+        <footer>© 2026 Achat · Vente · Stock</footer>
+    </aside>
+
+    <main>
+        <section class="carte" aria-labelledby="titre">
+
+            <span class="sous-titre">ESPACE EMPLOYÉ</span>
+
+            <h1 id="titre">Bon retour !</h1>
+            <p class="description">
+                Connectez-vous pour accéder à votre espace de travail.
+            </p>
+
+            <p class="erreur"
+               th:if="${param.erreur != null}"
+               role="alert">
+                Email ou mot de passe incorrect.
+            </p>
+
+            <form th:action="@{/login}" method="post">
+
+                <div class="form-group">
+                    <label for="email">Adresse email</label>
+                    <input id="email" name="email" type="email"
+                           placeholder="exemple@entreprise.com"
+                           autocomplete="username"
+                           maxlength="150" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="motDePasse">Mot de passe</label>
+                    <input id="motDePasse" name="motDePasse" type="password"
+                           placeholder="Votre mot de passe"
+                           autocomplete="current-password" value="test" required>
+                </div>
+
+                <button type="submit">
+                    Se connecter <span>→</span>
+                </button>
+
+            </form>
+
+            <p class="assistance">
+                Un problème de connexion ?
+                Contactez votre administrateur.
+            </p>
+
+        </section>
+    </main>
+
+</div>
+
+</body>
+</html>

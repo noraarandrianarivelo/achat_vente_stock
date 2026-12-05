@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mon profil | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+
+<div class="profil-layout">
+
+    <aside class="sidebar">
+
+        <div class="marque">AVS<span>.</span></div>
+        <p class="sidebar-description">Gestion commerciale</p>
+
+        <nav class="navigation">
+            <span class="nav-label">ESPACE EMPLOYÉ</span>
+            <a class="nav-link active" href="#profil">
+                Mon profil
+            </a>
+        </nav>
+
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button type="submit" class="logout-btn">
+                Se déconnecter
+            </button>
+        </form>
+
+    </aside>
+
+    <main class="profil-main" id="profil">
+
+        <header class="profil-header">
+            <span class="sous-titre">ESPACE EMPLOYÉ</span>
+            <h1>Mon profil</h1>
+            <p>Consultez les informations de votre compte.</p>
+        </header>
+
+        <section class="profil-card">
+
+            <div class="profil-cover"></div>
+
+            <div class="profil-content">
+
+                <div class="avatar"
+                     th:text="${#strings.substring(utilisateur.nom, 0, 1)}">
+                    U
+                </div>
+
+                <h2 th:text="${utilisateur.nom}">Utilisateur</h2>
+
+                <span class="role-badge"
+                      th:text="${utilisateur.role.nom}">
+                    EMPLOYE
+                </span>
+
+                <hr>
+
+                <h3>Informations personnelles</h3>
+
+                <dl class="profil-infos">
+
+                    <div class="info-item">
+                        <dt>Nom complet</dt>
+                        <dd th:text="${utilisateur.nom}"></dd>
+                    </div>
+
+                    <div class="info-item">
+                        <dt>Adresse email</dt>
+                        <dd th:text="${utilisateur.email}"></dd>
+                    </div>
+
+                    <div class="info-item">
+                        <dt>Département</dt>
+                        <dd th:text="${utilisateur.departement.nom}"></dd>
+                    </div>
+
+                    <div class="info-item">
+                        <dt>Rôle</dt>
+                        <dd th:text="${utilisateur.role.nom}"></dd>
+                    </div>
+
+                </dl>
+
+            </div>
+
+        </section>
+
+        <footer class="profil-footer">
+            © 2026 Achat · Vente · Stock
+        </footer>
+
+    </main>
+
+</div>
+
+</body>
+</html>
