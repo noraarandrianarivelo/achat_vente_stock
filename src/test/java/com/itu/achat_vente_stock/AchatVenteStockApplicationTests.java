@@ -73,7 +73,8 @@ class AchatVenteStockApplicationTests {
         mvc.perform(post("/login").session(session)
                         .param("email", " jean@test.com ").param("motDePasse", "test"))
                 .andExpect(redirectedUrl("/utilisateur/1"))
-                .andExpect(request().sessionAttribute("utilisateurId", 1));
+                .andExpect(request().sessionAttribute("utilisateurId", 1))
+                .andExpect(request().sessionAttribute("role", "EMPLOYE"));
         assertThat(session.getId()).isNotEqualTo(ancienId);
 
         mvc.perform(get("/utilisateur/1").session(session))
@@ -82,6 +83,7 @@ class AchatVenteStockApplicationTests {
                 .andExpect(content().string(containsString("jean@test.com")))
                 .andExpect(content().string(containsString("IT")))
                 .andExpect(content().string(containsString("EMPLOYE")))
+                .andExpect(content().string(not(containsString("Voir les besoins en attente"))))
                 .andExpect(content().string(not(containsString(utilisateur.getMotDePasseHash()))));
         mvc.perform(get("/utilisateur/2").session(session)).andExpect(status().isForbidden());
         mvc.perform(post("/logout").session(session))
@@ -117,6 +119,23 @@ class AchatVenteStockApplicationTests {
                         .param("email", " ").param("motDePasse", "test"))
                 .andExpect(redirectedUrl("/login?erreur"));
         verifyNoInteractions(utilisateurs);
+    }
+
+    @Test
+    void chefConnecteConserveSonRoleEnSessionEtVoitLeLienDesBesoins() throws Exception {
+        var chef = new Utilisateur(2, "Paul", "paul@test.com", passwordEncoder.encode("test"),
+                new Departement(1, "IT"), new Role(2, "CHEF_DEPARTEMENT"));
+        when(utilisateurs.findByEmail("paul@test.com")).thenReturn(Optional.of(chef));
+        when(utilisateurs.findById(2)).thenReturn(Optional.of(chef));
+        var session = new MockHttpSession();
+
+        mvc.perform(post("/login").session(session)
+                        .param("email", "paul@test.com").param("motDePasse", "test"))
+                .andExpect(redirectedUrl("/utilisateur/2"))
+                .andExpect(request().sessionAttribute("role", "CHEF_DEPARTEMENT"));
+        mvc.perform(get("/utilisateur/2").session(session))
+                .andExpect(content().string(containsString("Voir les besoins en attente")))
+                .andExpect(content().string(containsString("href=\"/besoins/en-attente\"")));
     }
 
 }

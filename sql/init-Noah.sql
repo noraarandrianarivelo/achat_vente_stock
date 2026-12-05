@@ -35,3 +35,28 @@ FROM (
 ) AS v(nom, email, departement, role)
 JOIN departements d ON d.nom = v.departement
 JOIN roles r ON r.nom = v.role;
+
+INSERT INTO produits (nom, est_matiere_premiere, unite) VALUES
+    -- Matériel informatique
+    ('Ordinateur portable', FALSE, 'piece'),
+    ('Ordinateur de bureau', FALSE, 'piece'),
+    ('Souris USB', FALSE, 'piece'),
+    ('Clavier', FALSE, 'piece'),
+    ('Écran 24 pouces', FALSE, 'piece'),
+    ('Imprimante', FALSE, 'piece'),
+    ('Disque SSD 512 Go', FALSE, 'piece'),
+
+    -- Fournitures de bureau
+    ('Papier A4', FALSE, 'ramette'),
+    ('Stylo bleu', FALSE, 'piece'),
+    ('Cartouche d''encre', FALSE, 'piece'),
+    ('Chaise de bureau', FALSE, 'piece'),
+    ('Classeur', FALSE, 'piece'),
+
+    -- Matières premières
+    ('Bois', TRUE, 'm3'),
+    ('Acier', TRUE, 'kg'),
+    ('Aluminium', TRUE, 'kg'),
+    ('Plastique', TRUE, 'kg'),
+    ('Tissu', TRUE, 'metre'),
+    ('Peinture', TRUE, 'litre');

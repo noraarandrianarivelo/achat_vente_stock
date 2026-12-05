@@ -47,6 +47,7 @@ public class UtilisateurController {
         var session = request.getSession();
         request.changeSessionId();
         session.setAttribute("utilisateurId", utilisateur.getId());
+        session.setAttribute("role", utilisateur.getRole().getNom());
         return "redirect:/utilisateur/" + utilisateur.getId();
     }
 

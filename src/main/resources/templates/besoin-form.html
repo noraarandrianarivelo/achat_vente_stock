@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Créer un besoin | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside class="sidebar">
+        <div class="marque">AVS<span>.</span></div>
+        <p class="sidebar-description">Gestion commerciale</p>
+        <nav class="navigation" aria-label="Espace employé">
+            <span class="nav-label">ESPACE EMPLOYÉ</span>
+            <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
+            <a class="nav-link active" th:href="@{/besoins/nouveau}" aria-current="page">Créer un besoin</a>
+            <a class="nav-link" th:if="${session.role == 'CHEF_DEPARTEMENT'}"
+               th:href="@{/besoins/en-attente}">Voir les besoins en attente</a>
+        </nav>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button type="submit" class="logout-btn">Se déconnecter</button>
+        </form>
+    </aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <span class="sous-titre">ESPACE EMPLOYÉ</span>
+            <h1>Créer un besoin</h1>
+            <p>Le demandeur et le département sont ceux de votre compte connecté.</p>
+        </header>
+        <section class="besoin-card" aria-label="Formulaire de besoin">
+            <p class="message-besoin" th:if="${param.cree != null}" role="status">Votre besoin a été envoyé.</p>
+            <p class="erreur" th:if="${erreur != null}" th:text="${erreur}" role="alert"></p>
+            <p th:if="${#lists.isEmpty(produits)}" role="status">Aucun produit disponible. Ajoutez des produits dans la base pour créer un besoin.</p>
+            <form th:action="@{/besoins}" method="post" class="besoin-form">
+                <div class="form-group">
+                    <label for="produitId">Produit</label>
+                    <select id="produitId" name="produitId" required>
+                        <option value="">Choisir un produit</option>
+                        <option th:each="produit : ${produits}" th:value="${produit.id}"
+                                th:text="${produit.nom + ' (' + produit.unite + ')'}"
+                                th:selected="${produit.id == produitId}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="quantite">Quantité</label>
+                    <input id="quantite" name="quantite" type="number" min="0.001" max="999999999.999"
+                           step="0.001" th:value="${quantite}" required>
+                </div>
+                <div class="form-group">
+                    <label for="dateSouhaitee">Date souhaitée</label>
+                    <input id="dateSouhaitee" name="dateSouhaitee" type="date" th:value="${dateSouhaitee}" required>
+                </div>
+                <div class="form-group">
+                    <label for="motifDemande">Motif de la demande</label>
+                    <textarea id="motifDemande" name="motifDemande" rows="4" th:text="${motifDemande}" required></textarea>
+                </div>
+                <button type="submit" th:disabled="${#lists.isEmpty(produits)}">Envoyer le besoin</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

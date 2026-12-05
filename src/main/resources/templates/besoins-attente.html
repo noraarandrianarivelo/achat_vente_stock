@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Besoins en attente | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside class="sidebar">
+        <div class="marque">AVS<span>.</span></div>
+        <p class="sidebar-description">Gestion commerciale</p>
+        <nav class="navigation" aria-label="Espace employé">
+            <span class="nav-label">ESPACE EMPLOYÉ</span>
+            <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
+            <a class="nav-link" th:href="@{/besoins/nouveau}">Créer un besoin</a>
+            <a class="nav-link active" th:if="${session.role == 'CHEF_DEPARTEMENT'}"
+               th:href="@{/besoins/en-attente}" aria-current="page">Voir les besoins en attente</a>
+        </nav>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button type="submit" class="logout-btn">Se déconnecter</button>
+        </form>
+    </aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <span class="sous-titre">CHEF DE DÉPARTEMENT</span>
+            <h1>Besoins en attente</h1>
+            <p>Consultez les besoins envoyés de votre département.</p>
+        </header>
+        <p th:if="${#lists.isEmpty(besoins)}" role="status">Aucun besoin en attente dans votre département.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(besoins)}" role="region"
+             aria-label="Liste des besoins en attente" tabindex="0">
+            <table>
+                <caption>Besoins avec le statut ENVOYE, du plus ancien au plus récent</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Demandeur</th>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Date souhaitée</th>
+                    <th scope="col">Motif</th>
+                    <th scope="col">Création</th>
+                    <th scope="col">Statut</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="besoin : ${besoins}">
+                    <td th:text="${besoin.demandeur.nom}"></td>
+                    <td th:text="${besoin.produit.nom}"></td>
+                    <td th:text="${besoin.quantite + ' ' + besoin.produit.unite}"></td>
+                    <td th:text="${#temporals.format(besoin.dateSouhaitee, 'dd/MM/yyyy')}"></td>
+                    <td th:text="${besoin.motifDemande}"></td>
+                    <td th:text="${#temporals.format(besoin.dateCreation, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${besoin.statut}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>
