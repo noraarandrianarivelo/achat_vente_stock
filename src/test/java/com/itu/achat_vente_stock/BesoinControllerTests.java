@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.itu.achat_vente_stock.controller.BesoinController;
 import com.itu.achat_vente_stock.entities.Besoin;
@@ -37,6 +38,7 @@ import com.itu.achat_vente_stock.entities.Utilisateur;
 import com.itu.achat_vente_stock.repository.BesoinRepository;
 import com.itu.achat_vente_stock.repository.ProduitRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
+import com.itu.achat_vente_stock.repository.ValidationBesoinRepository;
 import com.itu.achat_vente_stock.service.BesoinService;
 
 @WebMvcTest(BesoinController.class)
@@ -54,6 +56,9 @@ class BesoinControllerTests {
 
     @MockitoBean
     private UtilisateurRepository utilisateurs;
+
+    @MockitoBean
+    private ValidationBesoinRepository validations;
 
     private final Produit produit = new Produit(4, "Papier", "paquet", false);
     private final Produit matierePremiere = new Produit(5, "Farine", "kg", true);
@@ -227,6 +232,7 @@ class BesoinControllerTests {
     void chefConsulteLesBesoinsEnvoyesDeSonDepartement() throws Exception {
         var besoin = new Besoin(utilisateur, produit, new BigDecimal("2.500"),
                 LocalDate.of(2026, 12, 20), "Documents du service");
+        ReflectionTestUtils.setField(besoin, "id", 7);
         when(besoins.findByDepartementIdAndStatut(2, "ENVOYE", Sort.by("dateCreation", "id")))
                 .thenReturn(List.of(besoin));
 
@@ -235,6 +241,7 @@ class BesoinControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Jean")))
                 .andExpect(content().string(containsString("Papier")))
+                .andExpect(content().string(containsString("href=\"/besoins/7\"")))
                 .andExpect(content().string(containsString("2.500 paquet")))
                 .andExpect(content().string(containsString("20/12/2026")))
                 .andExpect(content().string(containsString("Documents du service")))

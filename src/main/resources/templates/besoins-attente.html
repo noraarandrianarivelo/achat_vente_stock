@@ -29,6 +29,7 @@
             <h1>Besoins en attente</h1>
             <p>Consultez les besoins envoyés de votre département.</p>
         </header>
+        <p class="message-besoin" th:if="${param.traite != null}" role="status">La décision a été enregistrée.</p>
         <p th:if="${#lists.isEmpty(besoins)}" role="status">Aucun besoin en attente dans votre département.</p>
         <div class="table-besoins" th:unless="${#lists.isEmpty(besoins)}" role="region"
              aria-label="Liste des besoins en attente" tabindex="0">
@@ -48,7 +49,7 @@
                 <tbody>
                 <tr th:each="besoin : ${besoins}">
                     <td th:text="${besoin.demandeur.nom}"></td>
-                    <td th:text="${besoin.produit.nom}"></td>
+                    <td><a th:href="@{/besoins/{id}(id=${besoin.id})}" th:text="${besoin.produit.nom}"></a></td>
                     <td th:text="${besoin.quantite + ' ' + besoin.produit.unite}"></td>
                     <td th:text="${#temporals.format(besoin.dateSouhaitee, 'dd/MM/yyyy')}"></td>
                     <td th:text="${besoin.motifDemande}"></td>

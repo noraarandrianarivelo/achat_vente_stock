@@ -307,3 +307,6 @@
 .table-besoins th, .table-besoins td { padding: 14px; text-align: left; border-bottom: 1px solid #e2e8f0; }
 .table-besoins td { overflow-wrap: anywhere; }
 .table-besoins:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.table-besoins a { color: #2563eb; }
+.besoin-card + .besoin-card { margin-top: 24px; }
+.besoin-card h2 { margin-bottom: 20px; }

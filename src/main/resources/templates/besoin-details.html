@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fiche du besoin | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside class="sidebar">
+        <div class="marque">AVS<span>.</span></div>
+        <p class="sidebar-description">Gestion commerciale</p>
+        <nav class="navigation" aria-label="Espace employé">
+            <span class="nav-label">ESPACE EMPLOYÉ</span>
+            <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
+            <a class="nav-link" th:href="@{/besoins/nouveau}">Créer un besoin</a>
+            <a class="nav-link active" th:if="${session.role == 'CHEF_DEPARTEMENT'}"
+               th:href="@{/besoins/en-attente}">Voir les besoins en attente</a>
+        </nav>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button type="submit" class="logout-btn">Se déconnecter</button>
+        </form>
+    </aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <span class="sous-titre">CHEF DE DÉPARTEMENT</span>
+            <h1 th:text="${'Besoin n° ' + besoin.id}"></h1>
+            <a th:href="@{/besoins/en-attente}">Retour aux besoins en attente</a>
+        </header>
+        <section class="besoin-card" aria-labelledby="details">
+            <h2 id="details">Détails de la demande</h2>
+            <dl class="profil-infos">
+                <div class="info-item"><dt>Demandeur</dt><dd th:text="${besoin.demandeur.nom}"></dd></div>
+                <div class="info-item"><dt>Département</dt><dd th:text="${besoin.departement.nom}"></dd></div>
+                <div class="info-item"><dt>Produit</dt><dd th:text="${besoin.produit.nom}"></dd></div>
+                <div class="info-item"><dt>Quantité</dt><dd th:text="${besoin.quantite + ' ' + besoin.produit.unite}"></dd></div>
+                <div class="info-item"><dt>Date souhaitée</dt><dd th:text="${#temporals.format(besoin.dateSouhaitee, 'dd/MM/yyyy')}"></dd></div>
+                <div class="info-item"><dt>Création</dt><dd th:text="${#temporals.format(besoin.dateCreation, 'dd/MM/yyyy HH:mm')}"></dd></div>
+                <div class="info-item"><dt>Motif de la demande</dt><dd th:text="${besoin.motifDemande}"></dd></div>
+                <div class="info-item"><dt>Statut</dt><dd th:text="${besoin.statut}"></dd></div>
+            </dl>
+        </section>
+        <section class="besoin-card" th:if="${besoin.statut == 'ENVOYE'}" aria-labelledby="titre-decision">
+            <h2 id="titre-decision">Décision</h2>
+            <p class="erreur" th:if="${erreur != null}" th:text="${erreur}" role="alert"></p>
+            <form class="besoin-form" th:action="@{/besoins/{id}/validation(id=${besoin.id})}" method="post">
+                <div class="form-group">
+                    <label for="decision">Décision</label>
+                    <select id="decision" name="decision" required>
+                        <option value="">Choisir une décision</option>
+                        <option value="APPROUVE" th:selected="${decision == 'APPROUVE'}">Accepter</option>
+                        <option value="REFUSE" th:selected="${decision == 'REFUSE'}">Refuser</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="motif">Motif (obligatoire en cas de refus, facultatif si accepté)</label>
+                    <textarea id="motif" name="motif" rows="4" th:text="${motif}"></textarea>
+                </div>
+                <button type="submit">Enregistrer la décision</button>
+            </form>
+        </section>
+        <p class="message-besoin" th:unless="${besoin.statut == 'ENVOYE'}" role="status">Ce besoin a déjà été traité.</p>
+    </main>
+</div>
+<script th:if="${besoin.statut == 'ENVOYE'}">
+    const decision = document.getElementById('decision');
+    const motif = document.getElementById('motif');
+    function actualiserMotif() {
+        motif.required = decision.value === 'REFUSE';
+    }
+    decision.addEventListener('change', actualiserMotif);
+    actualiserMotif();
+</script>
+</body>
+</html>
