@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="navigation(page)">
+    <div class="marque">AVS<span>.</span></div>
+    <p class="sidebar-description">Service Achats</p>
+    <nav class="navigation" aria-label="Espace Achats">
+        <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
+        <a class="nav-link" th:classappend="${page == 'produits'} ? 'active'"
+           th:href="@{/achats/produits}">Gérer les produits</a>
+        <a class="nav-link" th:classappend="${page == 'besoins'} ? 'active'"
+           th:href="@{/achats/besoins}">Besoins approuvés</a>
+    </nav>
+    <form th:action="@{/logout}" method="post" class="logout-form">
+        <button type="submit" class="logout-btn">Se déconnecter</button>
+    </form>
+</aside>
+</body>
+</html>

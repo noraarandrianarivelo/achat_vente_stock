@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Besoins approuvés | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('besoins')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Besoins approuvés</h1>
+            <p>Le stock est vérifié à l’affichage. Une distribution partielle laisse le besoin ouvert.</p>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <p th:if="${#lists.isEmpty(besoins)}">Aucun besoin approuvé en attente de distribution.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(besoins)}"
+             role="region" aria-label="Besoins approuvés et état du stock" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Demandeur</th>
+                    <th scope="col">Date souhaitée</th>
+                    <th scope="col">Demandé</th>
+                    <th scope="col">Distribué</th>
+                    <th scope="col">Reste à livrer</th>
+                    <th scope="col">En stock</th>
+                    <th scope="col">Manquant</th>
+                    <th scope="col">Distribution</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="besoin : ${besoins}">
+                    <th scope="row">
+                        <span th:text="${besoin.produit}"></span>
+                        <small th:text="${'(' + besoin.unite + ')'}"></small>
+                        <details>
+                            <summary>Motif</summary>
+                            <p th:text="${besoin.motif}"></p>
+                        </details>
+                    </th>
+                    <td th:text="${besoin.demandeur + ' · ' + besoin.departement}"></td>
+                    <td th:text="${#temporals.format(besoin.dateSouhaitee, 'dd/MM/yyyy')}"></td>
+                    <td th:text="${besoin.demandee.stripTrailingZeros().toPlainString()}"></td>
+                    <td th:text="${besoin.distribuee.stripTrailingZeros().toPlainString()}"></td>
+                    <td th:text="${besoin.restante().stripTrailingZeros().toPlainString()}"></td>
+                    <td th:text="${besoin.stock.stripTrailingZeros().toPlainString()}"></td>
+                    <td th:text="${besoin.manquante().stripTrailingZeros().toPlainString()}"></td>
+                    <td>
+                        <form th:if="${besoin.distribuable().signum() > 0}" method="post"
+                              th:action="@{/achats/besoins/{id}/distribuer(id=${besoin.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <input type="hidden" name="quantite" th:value="${besoin.distribuable().toPlainString()}">
+                            <input type="hidden" name="dejaDistribuee" th:value="${besoin.distribuee.toPlainString()}">
+                            <button type="submit"
+                                    th:text="${'Distribuer ' + besoin.distribuable().stripTrailingZeros().toPlainString()}">
+                            </button>
+                        </form>
+                        <span th:if="${besoin.distribuable().signum() == 0}">Stock indisponible</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>
