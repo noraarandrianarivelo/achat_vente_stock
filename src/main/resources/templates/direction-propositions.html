@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Propositions à valider | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('propositions')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Propositions d'achat à valider</h1>
+            <p>Fournisseurs choisis par le service Achats. Ouvrez une proposition pour voir la comparaison.</p>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <p th:if="${#lists.isEmpty(propositions)}">Aucune proposition en attente.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(propositions)}"
+             role="region" aria-label="Propositions à valider" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Coût total (Ar)</th>
+                    <th scope="col">Livraison (j)</th>
+                    <th scope="col">Paiement (j)</th>
+                    <th scope="col">Acheteur</th>
+                    <th scope="col">Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${propositions}">
+                    <th scope="row" th:text="${p.besoin.produit.nom}"></th>
+                    <td th:text="${p.quantite.stripTrailingZeros().toPlainString() + ' ' + p.besoin.produit.unite}"></td>
+                    <td th:text="${p.offre.fournisseur.nom}"></td>
+                    <td th:text="${#numbers.formatDecimal(p.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${p.delaiLivraisonJours}"></td>
+                    <td th:text="${p.delaiPaiementJours}"></td>
+                    <td th:text="${p.acheteur.nom}"></td>
+                    <td><a th:href="@{/direction/propositions/{id}(id=${p.id})}">Examiner</a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>

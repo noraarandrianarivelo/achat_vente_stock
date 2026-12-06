@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fournisseurs | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('fournisseurs')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Fournisseurs</h1>
+            <a th:href="@{/achats/fournisseurs/nouveau}">Créer un fournisseur</a>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p th:if="${#lists.isEmpty(fournisseurs)}">Aucun fournisseur enregistré.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(fournisseurs)}"
+             role="region" aria-label="Liste des fournisseurs" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Nom</th>
+                    <th scope="col">Téléphone</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Adresse</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="f : ${fournisseurs}">
+                    <th scope="row" th:text="${f.nom}"></th>
+                    <td th:text="${f.telephone ?: '-'}"></td>
+                    <td th:text="${f.email ?: '-'}"></td>
+                    <td th:text="${f.adresse ?: '-'}"></td>
+                    <td th:text="${f.actif ? 'Actif' : 'Désactivé'}"></td>
+                    <td>
+                        <a th:href="@{/achats/fournisseurs/{id}/modifier(id=${f.id})}">Modifier</a>
+                        <a th:href="@{/achats/fournisseurs/{id}/offres(id=${f.id})}">Offres</a>
+                        <form method="post" th:action="@{/achats/fournisseurs/{id}/etat(id=${f.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <input type="hidden" name="actif" th:value="${!f.actif}">
+                            <button type="submit" th:text="${f.actif ? 'Désactiver' : 'Réactiver'}"></button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>

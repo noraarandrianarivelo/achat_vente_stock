@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Choisir un fournisseur | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('besoins')}"></aside>
+    <main class="profil-main" th:with="r=${resultat}">
+        <header class="profil-header">
+            <h1>Choisir un fournisseur</h1>
+            <a th:href="@{/achats/besoins}">Retour aux besoins approuvés</a>
+        </header>
+
+        <section class="besoin-card">
+            <h2 th:text="${besoin.produit + ' (' + besoin.unite + ')'}"></h2>
+            <p th:text="${'Demandeur : ' + besoin.demandeur + ' · ' + besoin.departement
+                    + ' · souhaité le ' + #temporals.format(besoin.dateSouhaitee, 'dd/MM/yyyy')}"></p>
+            <p th:text="${'Demandé : ' + besoin.demandee.stripTrailingZeros().toPlainString()
+                    + ' · distribué : ' + besoin.distribuee.stripTrailingZeros().toPlainString()
+                    + ' · en stock : ' + besoin.stock.stripTrailingZeros().toPlainString()}"></p>
+            <p><strong th:text="${'Quantité à acheter : ' + besoin.manquante().stripTrailingZeros().toPlainString()
+                    + ' ' + besoin.unite}"></strong></p>
+        </section>
+
+        <p th:text="${'Seuils : prix ' + r.parametres.seuilEcartPrixPct + ' %, livraison '
+                + r.parametres.seuilEcartLivraisonJours + ' j, paiement '
+                + r.parametres.seuilEcartPaiementJours + ' j. Les écarts sont calculés par rapport au 1er.'}"></p>
+
+        <p class="message-besoin" role="alert" th:unless="${r.suffisant()}"
+           th:text="${'Seulement ' + #lists.size(r.classement) + ' fournisseur(s) actif(s) pour ce produit : il en faut au moins '
+                   + r.parametres.nbMinFournisseurs + '. Ajoutez des offres avant de choisir.'}"></p>
+
+        <div class="table-besoins" th:unless="${#lists.isEmpty(r.classement)}"
+             role="region" aria-label="Classement des fournisseurs" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Rang</th>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Prix unitaire (Ar)</th>
+                    <th scope="col">Coût total (Ar)</th>
+                    <th scope="col">Écart coût</th>
+                    <th scope="col">Livraison (j)</th>
+                    <th scope="col">Écart livraison</th>
+                    <th scope="col">Paiement (j)</th>
+                    <th scope="col">Écart paiement</th>
+                    <th scope="col">Choix</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${r.classement}">
+                    <th scope="row" th:text="${c.rang == 1 and r.suffisant() ? '1 (recommandé)' : c.rang}"></th>
+                    <td th:text="${c.offre.fournisseur.nom}"></td>
+                    <td th:text="${#numbers.formatDecimal(c.offre.prixUnitaire, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${#numbers.formatDecimal(c.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : #numbers.formatDecimal(c.ecartMontant, 1, 'WHITESPACE', 2, 'COMMA')
+                            + ' Ar (' + c.ecartMontantPct + ' %)'}"></td>
+                    <td th:text="${c.offre.delaiLivraisonJours}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : (c.ecartLivraisonJours > 0 ? '+' : '') + c.ecartLivraisonJours + ' j'}"></td>
+                    <td th:text="${c.offre.delaiPaiementJours}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : (c.ecartPaiementJours > 0 ? '+' : '') + c.ecartPaiementJours + ' j'}"></td>
+                    <td>
+                        <form th:if="${r.suffisant()}" method="post"
+                              th:action="@{/achats/comparaison/besoins/{id}/choisir(id=${besoin.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <button type="submit" name="offreId" th:value="${c.offre.id}">Choisir</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Examiner la proposition | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('propositions')}"></aside>
+    <main class="profil-main" th:with="p=${proposition}, r=${resultat}">
+        <header class="profil-header">
+            <h1>Examiner la proposition</h1>
+            <a th:href="@{/direction/propositions}">Retour aux propositions</a>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+
+        <section class="besoin-card">
+            <h2 th:text="${p.besoin.produit.nom + ' : ' + p.quantite.stripTrailingZeros().toPlainString() + ' ' + p.besoin.produit.unite}"></h2>
+            <p th:text="${'Besoin de ' + p.besoin.demandeur.nom + ' · ' + p.besoin.departement.nom
+                    + ' · motif : ' + p.besoin.motifDemande}"></p>
+            <p th:text="${'Choix de l''acheteur (' + p.acheteur.nom + ') : ' + p.offre.fournisseur.nom}"></p>
+            <p><strong th:text="${'Coût total : ' + #numbers.formatDecimal(p.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')
+                    + ' Ar · livraison ' + p.delaiLivraisonJours + ' j · paiement ' + p.delaiPaiementJours + ' j'}"></strong></p>
+        </section>
+
+        <h2>Comparaison des fournisseurs (écarts par rapport au 1er)</h2>
+        <div class="table-besoins" role="region" aria-label="Comparaison des fournisseurs" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Rang</th>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Coût total (Ar)</th>
+                    <th scope="col">Écart coût</th>
+                    <th scope="col">Livraison (j)</th>
+                    <th scope="col">Écart livraison</th>
+                    <th scope="col">Paiement (j)</th>
+                    <th scope="col">Écart paiement</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${r.classement}">
+                    <th scope="row" th:text="${c.rang + (c.offre.id == p.offre.id ? ' (choix acheteur)' : '')}"></th>
+                    <td th:text="${c.offre.fournisseur.nom}"></td>
+                    <td th:text="${#numbers.formatDecimal(c.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : #numbers.formatDecimal(c.ecartMontant, 1, 'WHITESPACE', 2, 'COMMA')
+                            + ' Ar (' + c.ecartMontantPct + ' %)'}"></td>
+                    <td th:text="${c.offre.delaiLivraisonJours}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : (c.ecartLivraisonJours > 0 ? '+' : '') + c.ecartLivraisonJours + ' j'}"></td>
+                    <td th:text="${c.offre.delaiPaiementJours}"></td>
+                    <td th:text="${c.rang == 1 ? '-' : (c.ecartPaiementJours > 0 ? '+' : '') + c.ecartPaiementJours + ' j'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <th:block th:if="${p.statut == 'A_VALIDER' and p.validateurDirection == null}">
+            <section class="besoin-card">
+                <h2>Décision</h2>
+                <form method="post" th:action="@{/direction/propositions/{id}/valider(id=${p.id})}">
+                    <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                    <button type="submit">Valider ce fournisseur</button>
+                </form>
+                <form class="besoin-form" method="post" th:action="@{/direction/propositions/{id}/refuser(id=${p.id})}">
+                    <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                    <div class="form-group">
+                        <label for="motif">Motif du refus</label>
+                        <textarea id="motif" name="motif" rows="3" maxlength="1000" required></textarea>
+                    </div>
+                    <button type="submit">Refuser</button>
+                </form>
+            </section>
+        </th:block>
+        <p th:unless="${p.statut == 'A_VALIDER' and p.validateurDirection == null}"
+           th:text="${p.statut == 'A_VALIDER' ? 'Validée par la Direction : en attente de la validation financière.'
+                   : 'Statut : ' + p.statut + (p.motifRefus != null ? ' · motif : ' + p.motifRefus : '')}"></p>
+    </main>
+</div>
+</body>
+</html>
