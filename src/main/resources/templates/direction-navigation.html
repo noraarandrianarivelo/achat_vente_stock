@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="navigation(page)">
+    <div class="marque">AVS<span>.</span></div>
+    <p class="sidebar-description">Direction générale</p>
+    <nav class="navigation" aria-label="Espace Direction">
+        <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
+        <a class="nav-link" th:classappend="${page == 'propositions'} ? 'active'"
+           th:href="@{/direction/propositions}">Propositions à valider</a>
+    </nav>
+    <form th:action="@{/logout}" method="post" class="logout-form">
+        <button type="submit" class="logout-btn">Se déconnecter</button>
+    </form>
+</aside>
+</body>
+</html>

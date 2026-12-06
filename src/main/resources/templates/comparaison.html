@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Comparer les offres | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('comparaison')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Comparer les offres</h1>
+            <p>Classement automatique : prix (montant total), puis délai de livraison, puis délai de paiement.</p>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+
+        <section class="besoin-card">
+            <form class="besoin-form" method="get" th:action="@{/achats/comparaison}">
+                <div class="form-group">
+                    <label for="produitId">Produit</label>
+                    <select id="produitId" name="produitId" required>
+                        <option value="">-- Choisir --</option>
+                        <option th:each="p : ${produits}" th:value="${p.id}"
+                                th:text="${p.nom + ' (' + p.unite + ')'}"
+                                th:selected="${p.id == produitId}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="quantite">Quantité</label>
+                    <input id="quantite" name="quantite" type="number" min="0.001" step="0.001" required th:value="${quantite}">
+                </div>
+                <button type="submit">Comparer</button>
+            </form>
+        </section>
+
+        <th:block th:if="${resultat != null}" th:with="r=${resultat}">
+            <h2 th:text="${r.produit.nom + ' : ' + r.quantite.stripTrailingZeros().toPlainString() + ' ' + r.produit.unite}"></h2>
+            <p th:text="${'Seuils : prix ' + r.parametres.seuilEcartPrixPct + ' %, livraison '
+                    + r.parametres.seuilEcartLivraisonJours + ' j, paiement '
+                    + r.parametres.seuilEcartPaiementJours + ' j.'}"></p>
+
+            <p class="message-besoin" role="alert" th:unless="${r.suffisant()}"
+               th:text="${'Seulement ' + #lists.size(r.classement) + ' fournisseur(s) actif(s) pour ce produit : il en faut au moins '
+                       + r.parametres.nbMinFournisseurs + '. Ajoutez des offres avant de choisir.'}"></p>
+
+            <div class="table-besoins" th:unless="${#lists.isEmpty(r.classement)}"
+                 role="region" aria-label="Classement des fournisseurs" tabindex="0">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col">Rang</th>
+                        <th scope="col">Fournisseur</th>
+                        <th scope="col">Prix unitaire (Ar)</th>
+                        <th scope="col">Montant total (Ar)</th>
+                        <th scope="col">Écart montant</th>
+                        <th scope="col">Livraison (j)</th>
+                        <th scope="col">Écart livraison</th>
+                        <th scope="col">Paiement (j)</th>
+                        <th scope="col">Écart paiement</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="c : ${r.classement}">
+                        <th scope="row" th:text="${c.rang == 1 and r.suffisant() ? '1 (recommandé)' : c.rang}"></th>
+                        <td th:text="${c.offre.fournisseur.nom}"></td>
+                        <td th:text="${#numbers.formatDecimal(c.offre.prixUnitaire, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatDecimal(c.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                        <td th:text="${c.rang == 1 ? '-' : #numbers.formatDecimal(c.ecartMontant, 1, 'WHITESPACE', 2, 'COMMA')
+                                + ' Ar (' + c.ecartMontantPct + ' %)'}"></td>
+                        <td th:text="${c.offre.delaiLivraisonJours}"></td>
+                        <td th:text="${c.rang == 1 ? '-' : (c.ecartLivraisonJours > 0 ? '+' : '') + c.ecartLivraisonJours + ' j'}"></td>
+                        <td th:text="${c.offre.delaiPaiementJours}"></td>
+                        <td th:text="${c.rang == 1 ? '-' : (c.ecartPaiementJours > 0 ? '+' : '') + c.ecartPaiementJours + ' j'}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+    </main>
+</div>
+</body>
+</html>

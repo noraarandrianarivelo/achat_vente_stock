@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Offres fournisseur | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('fournisseurs')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1 th:text="${'Offres de ' + fournisseur.nom}"></h1>
+            <p th:unless="${fournisseur.actif}">Ce fournisseur est désactivé : ses offres ne sont pas comparées.</p>
+            <a th:href="@{/achats/fournisseurs}">Retour aux fournisseurs</a>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+
+        <p th:if="${#lists.isEmpty(offres)}">Aucune offre pour ce fournisseur.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(offres)}"
+             role="region" aria-label="Offres du fournisseur" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Prix unitaire (Ar)</th>
+                    <th scope="col">Livraison (jours)</th>
+                    <th scope="col">Paiement (jours)</th>
+                    <th scope="col">Conditions</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="o : ${offres}">
+                    <th scope="row" th:text="${o.produit.nom + ' (' + o.produit.unite + ')'}"></th>
+                    <td th:text="${#numbers.formatDecimal(o.prixUnitaire, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${o.delaiLivraisonJours}"></td>
+                    <td th:text="${o.delaiPaiementJours}"></td>
+                    <td th:text="${o.conditionsPaiement ?: '-'}"></td>
+                    <td>
+                        <a th:href="@{/achats/fournisseurs/{id}/offres/{o}/modifier(id=${fournisseur.id},o=${o.id})}">Modifier</a>
+                        <form method="post"
+                              th:action="@{/achats/fournisseurs/{id}/offres/{o}/supprimer(id=${fournisseur.id},o=${o.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <button type="submit">Supprimer</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <section class="besoin-card">
+            <h2 th:text="${idOffre == null ? 'Ajouter une offre' : 'Modifier l''offre : ' + offreEnCours.produit.nom}"></h2>
+            <p th:if="${idOffre == null and #lists.isEmpty(produitsDisponibles)}">
+                Ce fournisseur a déjà une offre pour chaque produit actif.
+            </p>
+            <form class="besoin-form" method="post"
+                  th:if="${idOffre != null or !#lists.isEmpty(produitsDisponibles)}"
+                  th:action="${idOffre == null}
+                      ? @{/achats/fournisseurs/{id}/offres(id=${fournisseur.id})}
+                      : @{/achats/fournisseurs/{id}/offres/{o}(id=${fournisseur.id},o=${idOffre})}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <div class="form-group" th:if="${idOffre == null}">
+                    <label for="produitId">Produit</label>
+                    <select id="produitId" name="produitId" required>
+                        <option value="">-- Choisir --</option>
+                        <option th:each="p : ${produitsDisponibles}" th:value="${p.id}"
+                                th:text="${p.nom + ' (' + p.unite + ')'}"
+                                th:selected="${p.id == produitId}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="prix">Prix unitaire (Ar)</label>
+                    <input id="prix" name="prix" type="number" min="0.01" step="0.01" required th:value="${prix}">
+                </div>
+                <div class="form-group">
+                    <label for="livraison">Délai de livraison (jours)</label>
+                    <input id="livraison" name="livraison" type="number" min="0" max="3650" step="1" required th:value="${livraison}">
+                </div>
+                <div class="form-group">
+                    <label for="paiement">Délai de paiement (jours)</label>
+                    <input id="paiement" name="paiement" type="number" min="0" max="3650" step="1" required th:value="${paiement}">
+                </div>
+                <div class="form-group">
+                    <label for="conditions">Conditions de paiement (facultatif)</label>
+                    <textarea id="conditions" name="conditions" rows="2" th:text="${conditions}"></textarea>
+                </div>
+                <button type="submit">Enregistrer</button>
+                <a th:if="${idOffre != null}" th:href="@{/achats/fournisseurs/{id}/offres(id=${fournisseur.id})}">Annuler</a>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

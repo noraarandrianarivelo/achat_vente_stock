@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Paramètres de comparaison | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{achat-navigation :: navigation('parametres')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Paramètres de comparaison</h1>
+            <p>Deux offres sont considérées équivalentes sur un critère si leur écart reste sous le seuil.
+                On passe alors au critère suivant : prix, puis livraison, puis paiement.</p>
+        </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <section class="besoin-card">
+            <form class="besoin-form" method="post" th:action="@{/achats/comparaison/parametres}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <div class="form-group">
+                    <label for="seuilPrix">Seuil d'écart de prix (% du montant total)</label>
+                    <input id="seuilPrix" name="seuilPrix" type="number" min="0" max="100" step="0.01" required th:value="${seuilPrix}">
+                </div>
+                <div class="form-group">
+                    <label for="seuilLivraison">Seuil d'écart de délai de livraison (jours)</label>
+                    <input id="seuilLivraison" name="seuilLivraison" type="number" min="0" max="3650" step="1" required th:value="${seuilLivraison}">
+                </div>
+                <div class="form-group">
+                    <label for="seuilPaiement">Seuil d'écart de délai de paiement (jours)</label>
+                    <input id="seuilPaiement" name="seuilPaiement" type="number" min="0" max="3650" step="1" required th:value="${seuilPaiement}">
+                </div>
+                <div class="form-group">
+                    <label for="nbMin">Nombre minimal de fournisseurs à comparer</label>
+                    <input id="nbMin" name="nbMin" type="number" th:min="${minFournisseurs}" max="50" step="1" required th:value="${nbMin}">
+                </div>
+                <button type="submit">Enregistrer</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

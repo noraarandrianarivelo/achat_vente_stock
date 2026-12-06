@@ -27,7 +27,10 @@
             <th:block th:if="${session.role == 'ACHETEUR'}">
                 <a class="nav-link" th:href="@{/achats/produits}">Gérer les produits</a>
                 <a class="nav-link" th:href="@{/achats/besoins}">Besoins approuvés</a>
+                <a class="nav-link" th:href="@{/achats/fournisseurs}">Fournisseurs</a>
             </th:block>
+            <a class="nav-link" th:if="${session.role == 'DIRECTEUR_GENERAL'}"
+               th:href="@{/direction/propositions}">Propositions à valider</a>
         </nav>
 
         <form th:action="@{/logout}" method="post" class="logout-form">

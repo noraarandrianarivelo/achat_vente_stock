@@ -10,6 +10,12 @@
            th:href="@{/achats/produits}">Gérer les produits</a>
         <a class="nav-link" th:classappend="${page == 'besoins'} ? 'active'"
            th:href="@{/achats/besoins}">Besoins approuvés</a>
+        <a class="nav-link" th:classappend="${page == 'fournisseurs'} ? 'active'"
+           th:href="@{/achats/fournisseurs}">Fournisseurs</a>
+        <a class="nav-link" th:classappend="${page == 'comparaison'} ? 'active'"
+           th:href="@{/achats/comparaison}">Comparer les offres</a>
+        <a class="nav-link" th:classappend="${page == 'parametres'} ? 'active'"
+           th:href="@{/achats/comparaison/parametres}">Paramètres de comparaison</a>
     </nav>
     <form th:action="@{/logout}" method="post" class="logout-form">
         <button type="submit" class="logout-btn">Se déconnecter</button>
