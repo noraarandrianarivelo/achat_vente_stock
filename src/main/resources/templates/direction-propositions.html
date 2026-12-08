@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Propositions à valider | AVS</title>
+    <title>Propositions d’achat | AVS</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <link rel="stylesheet" th:href="@{/css/styleuser.css}">
 </head>
@@ -12,14 +12,13 @@
     <aside th:replace="~{direction-navigation :: navigation('propositions')}"></aside>
     <main class="profil-main">
         <header class="profil-header">
-            <h1>Propositions d'achat à valider</h1>
-            <p>Fournisseurs choisis par le service Achats. Ouvrez une proposition pour voir la comparaison.</p>
+            <h1>Propositions d’achat</h1>
         </header>
         <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
         <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
-        <p th:if="${#lists.isEmpty(propositions)}">Aucune proposition en attente.</p>
+        <p th:if="${#lists.isEmpty(propositions)}">Aucune proposition d’achat.</p>
         <div class="table-besoins" th:unless="${#lists.isEmpty(propositions)}"
-             role="region" aria-label="Propositions à valider" tabindex="0">
+             role="region" aria-label="Propositions d’achat" tabindex="0">
             <table>
                 <thead>
                 <tr>
@@ -30,6 +29,7 @@
                     <th scope="col">Livraison (j)</th>
                     <th scope="col">Paiement (j)</th>
                     <th scope="col">Acheteur</th>
+                    <th scope="col">Statut</th>
                     <th scope="col">Action</th>
                 </tr>
                 </thead>
@@ -42,7 +42,13 @@
                     <td th:text="${p.delaiLivraisonJours}"></td>
                     <td th:text="${p.delaiPaiementJours}"></td>
                     <td th:text="${p.acheteur.nom}"></td>
-                    <td><a th:href="@{/direction/propositions/{id}(id=${p.id})}">Examiner</a></td>
+                    <td th:switch="${p.statut}">
+                        <th:block th:case="'APPROUVEE'">Acceptée par la DG</th:block>
+                        <th:block th:case="'REFUSEE_DIRECTION'">Refusée par la DG</th:block>
+                        <th:block th:case="'REFUSEE_FINANCE'">Refusée par la DF (ancien circuit)</th:block>
+                        <th:block th:case="*">En attente de la DG</th:block>
+                    </td>
+                    <td><a class="lien-action" th:href="@{/direction/propositions/{id}(id=${p.id})}">Voir</a></td>
                 </tr>
                 </tbody>
             </table>

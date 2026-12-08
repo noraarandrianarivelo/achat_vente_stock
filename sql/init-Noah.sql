@@ -9,6 +9,7 @@ INSERT INTO roles (nom) VALUES
     ('EMPLOYE'),
     ('CHEF_DEPARTEMENT'),
     ('DIRECTEUR_GENERAL'),
+    ('DIRECTEUR_FINANCIER'),
     ('ACHETEUR'),
     ('MAGASINIER');
 
@@ -30,6 +31,7 @@ FROM (
         ('Marie', 'marie@test.com', 'Finance', 'EMPLOYE'),
         ('Lucas', 'lucas@test.com', 'Finance', 'CHEF_DEPARTEMENT'),
         ('Sarah', 'sarah@test.com', 'Direction générale', 'DIRECTEUR_GENERAL'),
+        ('Nadia', 'nadia@test.com', 'Finance', 'DIRECTEUR_FINANCIER'),
         ('Marc',  'marc@test.com',  'Achats', 'ACHETEUR'),
         ('Julie', 'julie@test.com', 'Logistique', 'MAGASINIER')
 ) AS v(nom, email, departement, role)
@@ -60,3 +62,17 @@ INSERT INTO produits (nom, est_matiere_premiere, unite) VALUES
     ('Plastique', TRUE, 'kg'),
     ('Tissu', TRUE, 'metre'),
     ('Peinture', TRUE, 'litre');
+INSERT INTO utilisateurs
+    (nom, email, mot_de_passe_hash, departement_id, role_id)
+SELECT
+    v.nom,
+    v.email,
+    crypt('test', gen_salt('bf', 12)),
+    d.id,
+    r.id
+FROM (
+    VALUES
+        ('Nadia', 'nadia@test.com', 'Finance', 'DIRECTEUR_FINANCIER'),
+) AS v(nom, email, departement, role)
+JOIN departements d ON d.nom = v.departement
+JOIN roles r ON r.nom = v.role;

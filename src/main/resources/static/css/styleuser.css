@@ -310,3 +310,27 @@
 .table-besoins a { color: #2563eb; }
 .besoin-card + .besoin-card { margin-top: 24px; }
 .besoin-card h2 { margin-bottom: 20px; }
+
+.titre-section { margin: 28px 0 12px; }
+
+.actions-decision {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.actions-decision button { width: auto; }
+.actions-decision button:last-child { background: #475569; }
+
+.lien-action {
+    display: inline-block;
+    padding: 8px 12px;
+    border: 1px solid #93c5fd;
+    border-radius: 8px;
+    color: #1d4ed8;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.lien-action:hover,
+.lien-action:focus-visible { background: #dbeafe; }

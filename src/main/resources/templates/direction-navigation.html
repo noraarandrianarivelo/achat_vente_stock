@@ -3,15 +3,27 @@
 <body>
 <aside class="sidebar" th:fragment="navigation(page)">
     <div class="marque">AVS<span>.</span></div>
-    <p class="sidebar-description">Direction générale</p>
-    <nav class="navigation" aria-label="Espace Direction">
+    <p class="sidebar-description" th:switch="${session.role}">
+        <th:block th:case="'DIRECTEUR_GENERAL'">Direction générale</th:block>
+        <th:block th:case="'DIRECTEUR_FINANCIER'">Direction financière</th:block>
+        <th:block th:case="*">Magasin</th:block>
+    </p>
+    <nav class="navigation" aria-label="Gestion des achats">
         <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
-        <a class="nav-link" th:classappend="${page == 'propositions'} ? 'active'"
-           th:href="@{/direction/propositions}">Propositions à valider</a>
+        <th:block th:replace="~{direction-navigation :: liens(${page})}"></th:block>
     </nav>
     <form th:action="@{/logout}" method="post" class="logout-form">
         <button type="submit" class="logout-btn">Se déconnecter</button>
     </form>
 </aside>
+<th:block th:fragment="liens(page)">
+    <a class="nav-link" th:classappend="${page == 'propositions'} ? 'active'"
+       th:if="${session.role == 'DIRECTEUR_GENERAL' or session.role == 'DIRECTEUR_FINANCIER'}"
+       th:href="@{/direction/propositions}">Propositions achat</a>
+    <a class="nav-link" th:classappend="${page == 'receptions'} ? 'active'"
+       th:if="${session.role == 'MAGASINIER'}" th:href="@{/suivi-achats/receptions}">Bons de réception</a>
+    <a class="nav-link" th:classappend="${page == 'factures'} ? 'active'"
+       th:if="${session.role == 'DIRECTEUR_FINANCIER'}" th:href="@{/suivi-achats/factures}">Factures fournisseurs</a>
+</th:block>
 </body>
 </html>

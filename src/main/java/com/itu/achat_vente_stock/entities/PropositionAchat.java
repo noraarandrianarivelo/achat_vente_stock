@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,7 +19,12 @@ import jakarta.persistence.Table;
 public class PropositionAchat {
 
     public static final String A_VALIDER = "A_VALIDER";
+    public static final String APPROUVEE = "APPROUVEE";
     public static final String REFUSEE_DIRECTION = "REFUSEE_DIRECTION";
+
+    public enum DecisionFinanciere {
+        ACCEPTEE, REFUSEE
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,6 +63,13 @@ public class PropositionAchat {
     @Column(name = "date_validation_financiere")
     private LocalDateTime dateValidationFinanciere;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "decision_financiere", length = 10)
+    private DecisionFinanciere decisionFinanciere;
+
+    @Column(name = "motif_financier", length = 1000)
+    private String motifFinancier;
+
     @Column(name = "motif_refus")
     private String motifRefus;
 
@@ -75,6 +89,9 @@ public class PropositionAchat {
     @Column(name = "delai_paiement_jours", nullable = false)
     private int delaiPaiementJours;
 
+    @Column(name = "conditions_paiement")
+    private String conditionsPaiement;
+
     protected PropositionAchat() {
     }
 
@@ -87,31 +104,44 @@ public class PropositionAchat {
         this.montantTotal = offre.montantTotal(quantite);
         this.delaiLivraisonJours = offre.getDelaiLivraisonJours();
         this.delaiPaiementJours = offre.getDelaiPaiementJours();
+        this.conditionsPaiement = offre.getConditionsPaiement();
         this.statut = A_VALIDER;
     }
 
-        // ===== Décision de la Direction =====
+    public boolean isEnAttenteDirection() {
+        return A_VALIDER.equals(statut) && validateurDirection == null;
+    }
 
-    public boolean isValideeParDirection() {
-        return A_VALIDER.equals(statut) && validateurDirection != null;
+    public boolean isEnAttenteFinance() {
+        return isEnAttenteDirection() && validateurFinancier == null;
+    }
+
+    public void deciderParFinance(Utilisateur validateur, DecisionFinanciere decision, String motif) {
+        if (!isEnAttenteFinance()) {
+            throw new IllegalStateException("Cette proposition n'attend plus de décision financière.");
+        }
+        this.validateurFinancier = validateur;
+        this.dateValidationFinanciere = LocalDateTime.now();
+        this.decisionFinanciere = decision;
+        this.motifFinancier = motif;
     }
 
     public void validerParDirection(Utilisateur validateur) {
         verifierEnAttenteDirection();
+        this.statut = APPROUVEE;
         this.validateurDirection = validateur;
         this.dateValidationDirection = LocalDateTime.now();
     }
 
-    public void refuserParDirection(Utilisateur validateur, String motif) {
+    public void refuserParDirection(Utilisateur validateur) {
         verifierEnAttenteDirection();
         this.statut = REFUSEE_DIRECTION;
         this.validateurDirection = validateur;
         this.dateValidationDirection = LocalDateTime.now();
-        this.motifRefus = motif;
     }
 
     private void verifierEnAttenteDirection() {
-        if (!A_VALIDER.equals(statut) || validateurDirection != null) {
+        if (!isEnAttenteDirection()) {
             throw new IllegalStateException("Cette proposition a déjà été traitée par la Direction.");
         }
     }
@@ -157,6 +187,14 @@ public class PropositionAchat {
         return dateValidationFinanciere;
     }
 
+    public DecisionFinanciere getDecisionFinanciere() {
+        return decisionFinanciere;
+    }
+
+    public String getMotifFinancier() {
+        return motifFinancier;
+    }
+
     public String getMotifRefus() {
         return motifRefus;
     }
@@ -179,5 +217,9 @@ public class PropositionAchat {
 
     public int getDelaiPaiementJours() {
         return delaiPaiementJours;
+    }
+
+    public String getConditionsPaiement() {
+        return conditionsPaiement;
     }
 }
