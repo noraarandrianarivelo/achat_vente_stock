@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.itu.achat_vente_stock.entities.PropositionAchat.DecisionFinanciere;
 import com.itu.achat_vente_stock.service.PropositionService;
 
 @Controller
@@ -31,12 +32,13 @@ public class DirectionController {
     }
 
     @ModelAttribute
-    void verifierAcces(HttpServletRequest request) {
+    void verifierAcces(HttpServletRequest request, Model model) {
         var session = request.getSession(false);
         if (session == null || !(session.getAttribute("utilisateurId") instanceof Integer utilisateurId)) {
             throw new ConnexionRequise();
         }
-        propositions.verifierDirection(utilisateurId);
+        String role = propositions.verifierDirection(utilisateurId);
+        model.addAttribute("directionFinanciere", PropositionService.ROLE_FINANCE.equals(role));
         if ("POST".equals(request.getMethod())) {
             var jeton = session.getAttribute("jetonAchat");
             if (jeton == null || !jeton.equals(request.getParameter("jeton"))) {
@@ -47,7 +49,7 @@ public class DirectionController {
 
     @GetMapping
     public String liste(Model model) {
-        model.addAttribute("propositions", propositions.aValiderParDirection());
+        model.addAttribute("propositions", propositions.lister());
         return "direction-propositions";
     }
 
@@ -56,32 +58,47 @@ public class DirectionController {
         var proposition = propositions.proposition(id);
         model.addAttribute("proposition", proposition);
         model.addAttribute("resultat", propositions.comparaisonPour(proposition));
+        model.addAttribute("numeroCommande", propositions.numeroCommande(id));
         return "direction-proposition";
+    }
+
+    @PostMapping("/{id}/decision-financiere")
+    public String deciderParFinance(@PathVariable int id, @SessionAttribute("utilisateurId") int utilisateurId,
+                                    @RequestParam(required = false) DecisionFinanciere decision,
+                                    @RequestParam(defaultValue = "") String motif, RedirectAttributes redirect) {
+        try {
+            propositions.deciderParFinance(id, utilisateurId, decision, motif);
+            redirect.addFlashAttribute("message", "Décision financière enregistrée.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            redirect.addFlashAttribute("erreur", exception.getMessage());
+            redirect.addFlashAttribute("motifSaisi", motif);
+            redirect.addFlashAttribute("decisionSaisie", decision);
+        }
+        return "redirect:/direction/propositions/" + id;
     }
 
     @PostMapping("/{id}/valider")
     public String valider(@PathVariable int id, @SessionAttribute("utilisateurId") int utilisateurId,
                           RedirectAttributes redirect) {
         try {
-            propositions.validerParDirection(id, utilisateurId);
-            redirect.addFlashAttribute("message", "Proposition validée : elle part en validation financière.");
+            String numero = propositions.validerParDirection(id, utilisateurId);
+            redirect.addFlashAttribute("message", "Proposition acceptée. Bon de commande " + numero + " créé.");
         } catch (IllegalStateException exception) {
             redirect.addFlashAttribute("erreur", exception.getMessage());
         }
-        return "redirect:/direction/propositions";
+        return "redirect:/direction/propositions/" + id;
     }
 
     @PostMapping("/{id}/refuser")
     public String refuser(@PathVariable int id, @SessionAttribute("utilisateurId") int utilisateurId,
-                          @RequestParam(defaultValue = "") String motif, RedirectAttributes redirect) {
+                          RedirectAttributes redirect) {
         try {
-            propositions.refuserParDirection(id, utilisateurId, motif);
-            redirect.addFlashAttribute("message", "Proposition refusée : le besoin retourne au service Achats.");
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+            propositions.refuserParDirection(id, utilisateurId);
+            redirect.addFlashAttribute("message", "Proposition refusée. Le besoin retourne au service Achats.");
+        } catch (IllegalStateException exception) {
             redirect.addFlashAttribute("erreur", exception.getMessage());
-            return "redirect:/direction/propositions/" + id;
         }
-        return "redirect:/direction/propositions";
+        return "redirect:/direction/propositions/" + id;
     }
 
     @ExceptionHandler(ConnexionRequise.class)

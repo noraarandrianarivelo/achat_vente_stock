@@ -1,0 +1,183 @@
+package com.itu.achat_vente_stock.repository;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class CommandeRepository {
+
+    private static final String COMMANDES = """
+            SELECT c.id, c.numero, f.nom AS fournisseur, pr.id AS produit_id, pr.nom AS produit,
+                   pr.unite, p.quantite,
+                   COALESCE(r.quantite_acceptee, 0) AS quantite_acceptee,
+                   COALESCE(r.nb_receptions, 0) > 0 AS reception_enregistree
+            FROM bons_commande c
+            JOIN propositions_achat p ON p.id = c.proposition_id
+            JOIN besoins b ON b.id = p.besoin_id
+            JOIN produits pr ON pr.id = b.produit_id
+            JOIN offres_fournisseurs o ON o.id = p.offre_id
+            JOIN fournisseurs f ON f.id = o.fournisseur_id
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS nb_receptions,
+                       SUM(quantite_acceptee) FILTER (WHERE produit_id = pr.id) AS quantite_acceptee
+                FROM receptions WHERE commande_id = c.id
+            ) r ON TRUE
+            """;
+
+    private static final String FACTURES = """
+            SELECT f.id, f.numero, c.numero AS commande, COALESCE(pr.nom, f.article_hors_catalogue) AS produit, f.produit_id,
+                   f.quantite_facturee, f.montant, f.date_facture, f.statut_paiement, f.quantite_autorisee,
+                   f.montant_autorise, f.motif_blocage,
+                   GREATEST(c.quantite - c.quantite_acceptee, 0) AS reste_a_livrer
+            FROM factures f
+            JOIN (%s) c ON c.id = f.commande_id
+            LEFT JOIN produits pr ON pr.id = f.produit_id
+            """.formatted(COMMANDES);
+
+    private final JdbcClient jdbc;
+
+    public CommandeRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record Commande(int id, String numero, String fournisseur, int produitId, String produit,
+                           String unite, BigDecimal quantite, BigDecimal quantiteAcceptee, boolean receptionEnregistree) {
+        public BigDecimal resteALivrer() {
+            return quantite.subtract(quantiteAcceptee).max(BigDecimal.ZERO);
+        }
+    }
+
+    public record Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
+                            BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
+                            String receptionnaire, String observation) {
+    }
+
+    public enum StatutPaiement {
+        HISTORIQUE, EN_ATTENTE, AUTORISE, PARTIEL, BLOQUE
+    }
+
+    public record Facture(int id, String numero, String commande, String produit,
+                          Integer produitId, BigDecimal quantiteFacturee, BigDecimal montant, LocalDate dateFacture,
+                          StatutPaiement statutPaiement, BigDecimal quantiteAutorisee, BigDecimal montantAutorise,
+                          String motifBlocage, BigDecimal resteALivrer) {
+    }
+
+    public String creer(int propositionId, int createurId) {
+        jdbc.sql("""
+                INSERT INTO bons_commande (proposition_id, numero, createur_id)
+                VALUES (:proposition, :numero, :createur)
+                ON CONFLICT (proposition_id) DO NOTHING
+                """).param("proposition", propositionId).param("numero", "BC-" + propositionId)
+                .param("createur", createurId).update();
+        return numeroPourProposition(propositionId).orElseThrow();
+    }
+
+    public Optional<String> numeroPourProposition(int propositionId) {
+        return jdbc.sql("SELECT numero FROM bons_commande WHERE proposition_id = :id")
+                .param("id", propositionId).query(String.class).optional();
+    }
+
+    public List<Commande> listerCommandes() {
+        return jdbc.sql(COMMANDES + " ORDER BY c.date_commande DESC, c.id DESC").query(Commande.class).list();
+    }
+
+    public Commande commande(int id) {
+        return jdbc.sql(COMMANDES + " WHERE c.id = :id").param("id", id).query(Commande.class).optional()
+                .orElseThrow(() -> new NoSuchElementException("Bon de commande introuvable."));
+    }
+
+    public Commande verrouillerCommande(int id) {
+        jdbc.sql("SELECT id FROM bons_commande WHERE id = :id FOR UPDATE")
+                .param("id", id).query(Integer.class).optional()
+                .orElseThrow(() -> new NoSuchElementException("Bon de commande introuvable."));
+        return commande(id);
+    }
+
+    public void marquerReception(Commande commande) {
+        String statut = "EN_ATTENTE_RECEPTION";
+        if (commande.resteALivrer().signum() == 0) {
+            statut = "RECEPTION_COMPLETE";
+        } else if (commande.quantiteAcceptee().signum() > 0) {
+            statut = "RECEPTION_PARTIELLE";
+        }
+        jdbc.sql("""
+                UPDATE bons_commande SET statut = :statut
+                WHERE id = :id AND statut <> 'PAYEE'
+                """).param("statut", statut).param("id", commande.id()).update();
+    }
+
+    public List<Reception> listerReceptions() {
+        return jdbc.sql("""
+                SELECT r.id, c.numero AS commande, COALESCE(p.nom, r.article_hors_catalogue) AS produit,
+                       p.unite, r.date_reception,
+                       r.quantite_recue, r.quantite_acceptee, r.quantite_refusee, u.nom AS receptionnaire,
+                       r.observation
+                FROM receptions r
+                JOIN bons_commande c ON c.id = r.commande_id
+                LEFT JOIN produits p ON p.id = r.produit_id
+                JOIN utilisateurs u ON u.id = r.receptionnaire_id
+                ORDER BY r.date_reception DESC, r.id DESC
+                """).query(Reception.class).list();
+    }
+
+    public boolean receptionDejaSaisie(UUID jeton) {
+        return jdbc.sql("SELECT 1 FROM receptions WHERE jeton_saisie = :jeton")
+                .param("jeton", jeton).query(Integer.class).optional().isPresent();
+    }
+
+    public void enregistrerReception(int commandeId, Integer produitId, String articleHorsCatalogue,
+                                     int receptionnaireId, BigDecimal recue, BigDecimal acceptee,
+                                     String observation, UUID jeton) {
+        jdbc.sql("""
+                INSERT INTO receptions (commande_id, produit_id, article_hors_catalogue, receptionnaire_id, quantite_recue,
+                                        quantite_acceptee, quantite_refusee, observation, jeton_saisie)
+                VALUES (:commande, :produit, :article, :utilisateur, :recue, :acceptee, :refusee, :observation, :jeton)
+                ON CONFLICT (jeton_saisie) DO NOTHING
+                """).param("commande", commandeId).param("produit", produitId).param("article", articleHorsCatalogue)
+                .param("utilisateur", receptionnaireId)
+                .param("recue", recue).param("acceptee", acceptee).param("refusee", recue.subtract(acceptee))
+                .param("observation", observation).param("jeton", jeton).update();
+    }
+
+    public List<Facture> listerFactures() {
+        return jdbc.sql(FACTURES + " ORDER BY f.date_enregistrement DESC, f.id DESC").query(Facture.class).list();
+    }
+
+    public List<Facture> facturesPourRapprochement(int commandeId) {
+        // La date de saisie ne change pas quand une facture est antidatée.
+        return jdbc.sql(FACTURES + " WHERE f.commande_id = :id ORDER BY f.id")
+                .param("id", commandeId).query(Facture.class).list();
+    }
+
+    public boolean enregistrerFacture(int commandeId, Integer produitId, String articleHorsCatalogue,
+                                      int utilisateurId, String numero, LocalDate date, BigDecimal quantite,
+                                      BigDecimal montant) {
+        return jdbc.sql("""
+                INSERT INTO factures (commande_id, produit_id, article_hors_catalogue, utilisateur_id, numero, date_facture,
+                                      quantite_facturee, montant)
+                VALUES (:commande, :produit, :article, :utilisateur, :numero, :date, :quantite, :montant)
+                ON CONFLICT (commande_id, numero) DO NOTHING
+                """).param("commande", commandeId).param("produit", produitId).param("article", articleHorsCatalogue)
+                .param("utilisateur", utilisateurId)
+                .param("numero", numero).param("date", date).param("quantite", quantite).param("montant", montant)
+                .update() == 1;
+    }
+
+    public void enregistrerRapprochement(int id, StatutPaiement statut, BigDecimal quantite,
+                                         BigDecimal montant, String motif) {
+        jdbc.sql("""
+                UPDATE factures SET statut_paiement = :statut, quantite_autorisee = :quantite,
+                                    montant_autorise = :montant, motif_blocage = :motif
+                WHERE id = :id
+                """).param("statut", statut.name()).param("quantite", quantite).param("montant", montant)
+                .param("motif", motif).param("id", id).update();
+    }
+}

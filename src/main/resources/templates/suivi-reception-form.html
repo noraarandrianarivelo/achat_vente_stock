@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nouveau bon de réception | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('receptions')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Nouveau bon de réception</h1>
+            <a th:href="@{/suivi-achats/receptions}">Retour aux bons de réception</a>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <p th:if="${#lists.isEmpty(commandes)}">Aucun bon de commande disponible.</p>
+        <section class="besoin-card" th:unless="${#lists.isEmpty(commandes)}">
+            <form class="besoin-form" method="post" th:action="@{/suivi-achats/receptions}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <input type="hidden" name="jetonSaisie" th:value="${jetonSaisie}">
+                <th:block th:replace="~{suivi-achat-champs :: commandeEtArticle('Article reçu')}"></th:block>
+                <div class="form-group">
+                    <label for="quantiteRecue">Quantité réellement reçue</label>
+                    <input id="quantiteRecue" name="quantiteRecue" type="number" min="0.001" max="999999999.999"
+                           step="0.001" required th:value="${quantiteRecue}">
+                </div>
+                <div class="form-group">
+                    <label for="quantiteAcceptee">Quantité acceptée, si différente du calcul automatique</label>
+                    <input id="quantiteAcceptee" name="quantiteAcceptee" type="number" min="0" max="999999999.999"
+                           step="0.001" aria-describedby="aide-acceptation" th:value="${quantiteAcceptee}">
+                    <p id="aide-acceptation">Par défaut, le système accepte l’article commandé dans la limite du reste à livrer.</p>
+                </div>
+                <div class="form-group">
+                    <label for="observation">Observation</label>
+                    <textarea id="observation" name="observation" rows="3" maxlength="1000" th:text="${observation}"></textarea>
+                </div>
+                <button type="submit">Enregistrer la réception</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

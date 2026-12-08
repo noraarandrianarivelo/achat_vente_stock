@@ -29,8 +29,7 @@
                 <a class="nav-link" th:href="@{/achats/besoins}">Besoins approuvés</a>
                 <a class="nav-link" th:href="@{/achats/fournisseurs}">Fournisseurs</a>
             </th:block>
-            <a class="nav-link" th:if="${session.role == 'DIRECTEUR_GENERAL'}"
-               th:href="@{/direction/propositions}">Propositions à valider</a>
+            <th:block th:replace="~{direction-navigation :: liens('profil')}"></th:block>
         </nav>
 
         <form th:action="@{/logout}" method="post" class="logout-form">

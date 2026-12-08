@@ -3,30 +3,104 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Examiner la proposition | AVS</title>
+    <title>Proposition d’achat | AVS</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <link rel="stylesheet" th:href="@{/css/styleuser.css}">
 </head>
 <body>
 <div class="profil-layout">
     <aside th:replace="~{direction-navigation :: navigation('propositions')}"></aside>
-    <main class="profil-main" th:with="p=${proposition}, r=${resultat}">
+    <main class="profil-main" th:with="p=${proposition}, r=${resultat}, f=${proposition.offre.fournisseur}">
         <header class="profil-header">
-            <h1>Examiner la proposition</h1>
+            <h1 th:text="${'Proposition d’achat n° ' + p.id}"></h1>
             <a th:href="@{/direction/propositions}">Retour aux propositions</a>
         </header>
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
         <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
 
         <section class="besoin-card">
-            <h2 th:text="${p.besoin.produit.nom + ' : ' + p.quantite.stripTrailingZeros().toPlainString() + ' ' + p.besoin.produit.unite}"></h2>
-            <p th:text="${'Besoin de ' + p.besoin.demandeur.nom + ' · ' + p.besoin.departement.nom
-                    + ' · motif : ' + p.besoin.motifDemande}"></p>
-            <p th:text="${'Choix de l''acheteur (' + p.acheteur.nom + ') : ' + p.offre.fournisseur.nom}"></p>
-            <p><strong th:text="${'Coût total : ' + #numbers.formatDecimal(p.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')
-                    + ' Ar · livraison ' + p.delaiLivraisonJours + ' j · paiement ' + p.delaiPaiementJours + ' j'}"></strong></p>
+            <h2 th:text="${'Offre de ' + f.nom}"></h2>
+            <dl class="profil-infos">
+                <div class="info-item">
+                    <dt>Produit et quantité</dt>
+                    <dd th:text="${p.besoin.produit.nom + ' · ' + p.quantite.stripTrailingZeros().toPlainString() + ' ' + p.besoin.produit.unite}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Coordonnées du fournisseur</dt>
+                    <dd th:if="${f.telephone}" th:text="${f.telephone}"></dd>
+                    <dd th:if="${f.email}" th:text="${f.email}"></dd>
+                    <dd th:if="${f.adresse}" th:text="${f.adresse}"></dd>
+                    <dd th:if="${#strings.isEmpty(f.telephone) and #strings.isEmpty(f.email) and #strings.isEmpty(f.adresse)}">Non renseignées</dd>
+                </div>
+                <div class="info-item">
+                    <dt>Prix unitaire</dt>
+                    <dd th:text="${#numbers.formatDecimal(p.prixUnitaire, 1, 'WHITESPACE', 2, 'COMMA') + ' Ar'}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Montant total</dt>
+                    <dd th:text="${#numbers.formatDecimal(p.montantTotal, 1, 'WHITESPACE', 2, 'COMMA') + ' Ar'}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Délai de livraison</dt>
+                    <dd th:text="${p.delaiLivraisonJours + ' j'}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Délai et conditions de paiement</dt>
+                    <dd th:text="${p.delaiPaiementJours + ' j'}"></dd>
+                    <dd th:if="${p.conditionsPaiement}" th:text="${p.conditionsPaiement}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Besoin</dt>
+                    <dd th:text="${p.besoin.demandeur.nom + ' · ' + p.besoin.departement.nom}"></dd>
+                    <dd th:text="${p.besoin.motifDemande}"></dd>
+                </div>
+                <div class="info-item">
+                    <dt>Acheteur</dt>
+                    <dd th:text="${p.acheteur.nom}"></dd>
+                </div>
+            </dl>
         </section>
 
-        <h2>Comparaison des fournisseurs (écarts par rapport au 1er)</h2>
+        <section class="besoin-card" th:if="${p.decisionFinanciere != null}">
+            <h2>Décision de la direction financière</h2>
+            <p th:text="${(p.decisionFinanciere.name() == 'ACCEPTEE' ? 'Acceptée' : 'Refusée') + ' · ' + p.validateurFinancier.nom}"></p>
+            <p th:if="${p.motifFinancier}" th:text="${p.motifFinancier}"></p>
+        </section>
+        <section class="besoin-card" th:if="${directionFinanciere and p.enAttenteFinance}">
+            <h2>Décision financière</h2>
+            <form class="besoin-form" method="post" th:action="@{/direction/propositions/{id}/decision-financiere(id=${p.id})}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <div class="form-group">
+                    <label for="decision">Décision</label>
+                    <select id="decision" name="decision" required>
+                        <option value="">Choisir une décision</option>
+                        <option value="ACCEPTEE" th:selected="${decisionSaisie?.name() == 'ACCEPTEE'}">Accepter</option>
+                        <option value="REFUSEE" th:selected="${decisionSaisie?.name() == 'REFUSEE'}">Refuser</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="motif">Motif</label>
+                    <textarea id="motif" name="motif" rows="3" maxlength="1000" required th:text="${motifSaisi}"></textarea>
+                </div>
+                <button type="submit">Enregistrer la décision</button>
+            </form>
+        </section>
+        <section class="besoin-card" th:if="${!directionFinanciere and p.enAttenteDirection}">
+            <h2>Décision de la direction générale</h2>
+            <form class="actions-decision" method="post">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <button type="submit" th:formaction="@{/direction/propositions/{id}/valider(id=${p.id})}">Accepter</button>
+                <button type="submit" th:formaction="@{/direction/propositions/{id}/refuser(id=${p.id})}">Refuser</button>
+            </form>
+        </section>
+        <section class="besoin-card" th:if="${p.statut == 'APPROUVEE' or p.statut == 'REFUSEE_DIRECTION'}">
+            <h2>Décision finale</h2>
+            <p th:text="${p.statut == 'APPROUVEE' ? 'Acceptée par la direction générale' : 'Refusée par la direction générale'}"></p>
+            <p th:if="${numeroCommande}" th:text="${'Bon de commande ' + numeroCommande}"></p>
+            <p th:if="${p.motifRefus != null and p.statut == 'REFUSEE_DIRECTION'}" th:text="${p.motifRefus}"></p>
+        </section>
+
+        <h2 class="titre-section">Comparaison des fournisseurs (écarts par rapport au 1er)</h2>
         <div class="table-besoins" role="region" aria-label="Comparaison des fournisseurs" tabindex="0">
             <table>
                 <thead>
@@ -57,26 +131,6 @@
             </table>
         </div>
 
-        <th:block th:if="${p.statut == 'A_VALIDER' and p.validateurDirection == null}">
-            <section class="besoin-card">
-                <h2>Décision</h2>
-                <form method="post" th:action="@{/direction/propositions/{id}/valider(id=${p.id})}">
-                    <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
-                    <button type="submit">Valider ce fournisseur</button>
-                </form>
-                <form class="besoin-form" method="post" th:action="@{/direction/propositions/{id}/refuser(id=${p.id})}">
-                    <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
-                    <div class="form-group">
-                        <label for="motif">Motif du refus</label>
-                        <textarea id="motif" name="motif" rows="3" maxlength="1000" required></textarea>
-                    </div>
-                    <button type="submit">Refuser</button>
-                </form>
-            </section>
-        </th:block>
-        <p th:unless="${p.statut == 'A_VALIDER' and p.validateurDirection == null}"
-           th:text="${p.statut == 'A_VALIDER' ? 'Validée par la Direction : en attente de la validation financière.'
-                   : 'Statut : ' + p.statut + (p.motifRefus != null ? ' · motif : ' + p.motifRefus : '')}"></p>
     </main>
 </div>
 </body>
