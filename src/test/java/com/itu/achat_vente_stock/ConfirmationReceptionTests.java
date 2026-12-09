@@ -104,4 +104,20 @@ class ConfirmationReceptionTests {
                 () -> service.enregistrerReception(4, 1, 11, "Clés USB", new BigDecimal("10"),
                         BigDecimal.ZERO, BigDecimal.ZERO, "", UUID.randomUUID()));
     }
+
+    @Test
+    void receptionAvecQuantiteRefuseeGenereUnBonDeRetour() {
+        var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
+                new BigDecimal("10"), BigDecimal.ZERO, false);
+        when(commandes.verrouillerCommande(1)).thenReturn(commande);
+        when(commandes.commande(1)).thenReturn(commande);
+        when(commandes.receptionDejaSaisie(org.mockito.ArgumentMatchers.any())).thenReturn(false);
+        when(commandes.receptionPourJeton(org.mockito.ArgumentMatchers.any())).thenReturn(Optional.of(99));
+
+        service.enregistrerReception(4, 1, 10, null, new BigDecimal("10"), new BigDecimal("8"),
+                BigDecimal.ZERO, "2 souris défectueuses", UUID.randomUUID());
+
+        verify(stock).crediter(10, new BigDecimal("8"));
+        verify(commandes).creerBonRetourDepuisReception(eq(99), eq(4));
+    }
 }

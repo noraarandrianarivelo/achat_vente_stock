@@ -141,6 +141,26 @@ public class SuiviAchatController {
         return "redirect:/suivi-achats/factures";
     }
 
+    @GetMapping("/retours")
+    public String retours(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("bonsRetour", suivi.bonsRetour());
+        return "suivi-retours";
+    }
+
+    @PostMapping("/retours/{receptionId}/generer")
+    public String genererBonRetour(@SessionAttribute("utilisateurId") int utilisateurId,
+                                   @org.springframework.web.bind.annotation.PathVariable int receptionId,
+                                   RedirectAttributes redirect) {
+        try {
+            String numero = suivi.genererBonRetour(utilisateurId, receptionId);
+            redirect.addFlashAttribute("message", "Bon de retour " + numero + " généré.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            redirect.addFlashAttribute("erreur", exception.getMessage());
+        }
+        return "redirect:/suivi-achats/retours";
+    }
+
     @GetMapping("/receptions/etat")
     public String etatReceptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
         return receptions(utilisateurId, model);

@@ -67,6 +67,16 @@ public class SuiviAchatService {
         return commandes.listerFactures();
     }
 
+    public List<CommandeRepository.BonRetour> bonsRetour() {
+        return commandes.listerBonsRetour();
+    }
+
+    public String genererBonRetour(int utilisateurId, int receptionId) {
+        verifierRole(utilisateurId, ROLE_MAGASINIER);
+        return commandes.creerBonRetourDepuisReception(receptionId, utilisateurId)
+                .orElseThrow(() -> new IllegalStateException("Cette réception ne contient aucune quantité à retourner."));
+    }
+
     @Transactional
     public void enregistrerReception(int utilisateurId, int commandeId, int produitId, String libelle,
                                      BigDecimal recue, BigDecimal acceptee, BigDecimal quarantaine,
@@ -114,6 +124,11 @@ public class SuiviAchatService {
 
         commandes.enregistrerReception(commandeId, produitId == 0 ? null : produitId, articleHorsCatalogue,
                 utilisateurId, recue, acceptee, quarantaine, surplus, observation, jeton);
+
+        if (refusee.signum() > 0) {
+            commandes.receptionPourJeton(jeton).ifPresent(receptionId ->
+                    commandes.creerBonRetourDepuisReception(receptionId, utilisateurId));
+        }
 
         if (articleConforme && acceptee.signum() > 0) {
             stock.crediter(produitId, acceptee);
