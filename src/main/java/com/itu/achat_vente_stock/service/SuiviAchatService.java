@@ -180,4 +180,10 @@ public class SuiviAchatService {
             throw new IllegalArgumentException(champ + " invalide. Vérifiez la valeur et le nombre de décimales.");
         }
     }
+
+    public List<Commande> commandesAvecResteALivrer() {
+        return commandes.listerCommandes().stream()
+                .filter(commande -> commande.resteALivrer().signum() > 0)
+                .toList();
+    }
 }

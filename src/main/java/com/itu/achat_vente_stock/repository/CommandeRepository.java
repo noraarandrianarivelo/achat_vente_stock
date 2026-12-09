@@ -91,7 +91,12 @@ public class CommandeRepository {
     }
 
     public List<Commande> listerCommandes() {
-        return jdbc.sql(COMMANDES + " ORDER BY c.date_commande DESC, c.id DESC").query(Commande.class).list();
+        return jdbc.sql(COMMANDES + """
+                WHERE p.statut = 'APPROUVEE'
+                  AND c.statut IN ('EN_ATTENTE_RECEPTION', 'RECEPTION_PARTIELLE')
+                  AND p.quantite > COALESCE(r.quantite_acceptee, 0)
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(Commande.class).list();
     }
 
     public List<BonCommande> listerBonsCommande() {
