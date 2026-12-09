@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.itu.achat_vente_stock.controller.SuiviAchatController;
 import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
+import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
 
 @WebMvcTest(SuiviAchatController.class)
@@ -67,5 +68,65 @@ class CommandeControllerTests {
 
         verify(suivi).verifierRole(4, SuiviAchatService.ROLE_MAGASINIER);
         verify(suivi).commandesAvecResteALivrer();
+    }
+
+    @Test
+    void afficheLesReceptionsAvecEtat() throws Exception {
+        var date = LocalDateTime.of(2026, 12, 9, 11, 30);
+        when(suivi.receptions()).thenReturn(List.of(
+                new Reception(1, "BC-1", "Papier", "paquet", date,
+                        new BigDecimal("2.500"), new BigDecimal("2.500"), BigDecimal.ZERO,
+                        "Julie", "Livraison conforme", 10, 10,
+                        new BigDecimal("5.000"), new BigDecimal("5.000")),
+                new Reception(2, "BC-2", "Ciseaux", "boîte", date,
+                        new BigDecimal("1.500"), new BigDecimal("1.000"), new BigDecimal("0.500"),
+                        "Julie", "Article conforme mais quantité refusée", 5, 5,
+                        new BigDecimal("3.000"), new BigDecimal("1.000")),
+                new Reception(3, "BC-3", "Autre article", null, date,
+                        new BigDecimal("3.000"), BigDecimal.ZERO, new BigDecimal("3.000"),
+                        "Julie", "Article non conforme", null, 20,
+                        new BigDecimal("5.000"), BigDecimal.ZERO)));
+
+        mvc.perform(get("/suivi-achats/receptions/etat").sessionAttr("utilisateurId", 4)
+                        .sessionAttr("role", "MAGASINIER"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("BC-1")))
+                .andExpect(content().string(containsString("Conforme")))
+                .andExpect(content().string(containsString("BC-2")))
+                .andExpect(content().string(containsString("Non conforme")))
+                .andExpect(content().string(containsString("BC-3")))
+                .andExpect(content().string(containsString("Quantité refusée")));
+
+        verify(suivi).verifierRole(4, SuiviAchatService.ROLE_MAGASINIER);
+        verify(suivi).receptions();
+    }
+
+    @Test
+    void afficheLetatDeConformiteDesReceptions() throws Exception {
+        var date = LocalDateTime.of(2026, 12, 9, 11, 30);
+        when(suivi.receptions()).thenReturn(List.of(
+                new Reception(1, "BC-1", "Papier", "paquet", date,
+                        new BigDecimal("2.500"), new BigDecimal("2.500"), BigDecimal.ZERO,
+                        "Julie", "Livraison conforme", 10, 10,
+                        new BigDecimal("5.000"), new BigDecimal("5.000")),
+                new Reception(2, "BC-2", "Papier", "paquet", date,
+                        new BigDecimal("2.000"), new BigDecimal("2.000"), BigDecimal.ZERO,
+                        "Julie", "Livraison partielle", 10, 10,
+                        new BigDecimal("5.000"), new BigDecimal("2.000")),
+                new Reception(3, "BC-3", "Autre article", null, date,
+                        new BigDecimal("1.000"), BigDecimal.ZERO, new BigDecimal("1.000"),
+                        "Julie", "Article non conforme", null, 10,
+                        new BigDecimal("5.000"), BigDecimal.ZERO)));
+
+        mvc.perform(get("/suivi-achats/receptions").sessionAttr("utilisateurId", 4)
+                        .sessionAttr("role", "MAGASINIER"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("État de réception")))
+                .andExpect(content().string(containsString("Conforme")))
+                .andExpect(content().string(containsString("Livraison partielle conforme")))
+                .andExpect(content().string(containsString("Non conforme")));
+
+        verify(suivi).verifierRole(4, SuiviAchatService.ROLE_MAGASINIER);
+        verify(suivi).receptions();
     }
 }

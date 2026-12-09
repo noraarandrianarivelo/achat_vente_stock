@@ -54,6 +54,7 @@
                     <th scope="col">Reçue</th>
                     <th scope="col">Acceptée</th>
                     <th scope="col">Refusée</th>
+                    <th scope="col">État de réception</th>
                     <th scope="col">Magasinier</th>
                     <th scope="col">Observation</th>
                 </tr></thead>
@@ -66,6 +67,12 @@
                     <td th:text="${r.quantiteRecue.stripTrailingZeros().toPlainString()}"></td>
                     <td th:text="${r.quantiteAcceptee.stripTrailingZeros().toPlainString()}"></td>
                     <td th:text="${r.quantiteRefusee.stripTrailingZeros().toPlainString()}"></td>
+                    <td th:switch="${r.etat().name()}">
+                        <th:block th:case="'CONFORME'">Conforme</th:block>
+                        <th:block th:case="'PARTIELLE'">Livraison partielle conforme</th:block>
+                        <th:block th:case="'NON_CONFORME'"
+                                  th:text="${r.quantiteRefusee.signum() > 0 ? 'Non conforme — Quantité refusée' : 'Non conforme'}">Non conforme</th:block>
+                    </td>
                     <td th:text="${r.receptionnaire}"></td>
                     <td th:text="${r.observation}"></td>
                 </tr>

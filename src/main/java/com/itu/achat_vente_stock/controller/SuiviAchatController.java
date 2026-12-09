@@ -139,6 +139,11 @@ public class SuiviAchatController {
         return "redirect:/suivi-achats/factures";
     }
 
+    @GetMapping("/receptions/etat")
+    public String etatReceptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        return receptions(utilisateurId, model);
+    }
+
     private void renseignerFormulaire(Model model, Integer commandeId) {
         var commandes = suivi.commandes();
         model.addAttribute("commandes", commandes);
