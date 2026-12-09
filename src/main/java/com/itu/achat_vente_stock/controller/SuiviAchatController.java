@@ -111,7 +111,7 @@ public class SuiviAchatController {
     public String nouvelleFacture(@SessionAttribute("utilisateurId") int utilisateurId,
                                    @RequestParam(required = false) Integer commandeId, Model model) {
         suivi.verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
-        renseignerFormulaire(model, commandeId);
+        renseignerFormulaireFacture(model, commandeId);
         return "suivi-facture-form";
     }
 
@@ -127,7 +127,7 @@ public class SuiviAchatController {
             suivi.enregistrerFacture(utilisateurId, commandeId, produitId, articleHorsCatalogue,
                     numero, dateFacture, quantiteFacturee, montant);
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            renseignerFormulaire(model, commandeId);
+            renseignerFormulaireFacture(model, commandeId);
             model.addAttribute("erreur", exception.getMessage());
             model.addAttribute("produitId", produitId);
             model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
@@ -168,6 +168,15 @@ public class SuiviAchatController {
 
     private void renseignerFormulaire(Model model, Integer commandeId) {
         var commandes = suivi.commandes();
+        model.addAttribute("commandes", commandes);
+        model.addAttribute("produits", suivi.produits());
+        model.addAttribute("commandeId", commandeId);
+        commandes.stream().filter(commande -> Integer.valueOf(commande.id()).equals(commandeId)).findFirst()
+                .ifPresent(commande -> model.addAttribute("produitId", commande.produitId()));
+    }
+
+    private void renseignerFormulaireFacture(Model model, Integer commandeId) {
+        var commandes = suivi.commandesPourFacture();
         model.addAttribute("commandes", commandes);
         model.addAttribute("produits", suivi.produits());
         model.addAttribute("commandeId", commandeId);

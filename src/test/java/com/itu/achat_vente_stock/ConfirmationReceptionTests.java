@@ -1,6 +1,8 @@
 package com.itu.achat_vente_stock;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +22,7 @@ import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
 import com.itu.achat_vente_stock.repository.ProduitRepository;
 import com.itu.achat_vente_stock.repository.StockRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
+import com.itu.achat_vente_stock.service.PropositionService;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
 
 class ConfirmationReceptionTests {
@@ -43,6 +46,9 @@ class ConfirmationReceptionTests {
         var magasinier = new Utilisateur(4, "Julie", "julie@test.com", "test", departement, role);
         when(utilisateurs.findById(4)).thenReturn(Optional.of(magasinier));
         when(produits.existsById(10)).thenReturn(true);
+        var roleFinance = new Role(7, PropositionService.ROLE_FINANCE);
+        var directrice = new Utilisateur(5, "Nadia", "nadia@test.com", "test", departement, roleFinance);
+        when(utilisateurs.findById(5)).thenReturn(Optional.of(directrice));
     }
 
     @Test
@@ -119,5 +125,34 @@ class ConfirmationReceptionTests {
 
         verify(stock).crediter(10, new BigDecimal("8"));
         verify(commandes).creerBonRetourDepuisReception(eq(99), eq(4));
+    }
+
+    @Test
+    void factureAvecPrixDifferentEstBloquee() {
+        var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
+                new BigDecimal("10"), new BigDecimal("10"), true);
+        when(commandes.verrouillerCommande(1)).thenReturn(commande);
+        var appelsFactures = new java.util.concurrent.atomic.AtomicInteger();
+        var facture = new com.itu.achat_vente_stock.repository.CommandeRepository.Facture(
+                1, "FAC-1", "BC-1", "Souris", 10,
+                new BigDecimal("10.000"), new BigDecimal("300000.00"),
+                LocalDate.of(2026, 12, 9),
+                com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement.EN_ATTENTE,
+                BigDecimal.ZERO, BigDecimal.ZERO, null, BigDecimal.ZERO,
+                new BigDecimal("12000.00"), BigDecimal.ZERO);
+        when(commandes.facturesPourRapprochement(1)).thenAnswer(invocation ->
+                appelsFactures.incrementAndGet() == 1 ? List.of() : List.of(facture));
+        when(commandes.enregistrerFacture(eq(1), eq(10), eq(null), eq(5), eq("FAC-1"),
+                eq(LocalDate.of(2026, 12, 9)), eq(new BigDecimal("10.000")),
+                eq(new BigDecimal("300000.00")))).thenReturn(true);
+
+        service.enregistrerFacture(5, 1, 10, null, "FAC-1",
+                LocalDate.of(2026, 12, 9), new BigDecimal("10.000"),
+                new BigDecimal("300000.00"));
+
+        verify(commandes).enregistrerRapprochement(eq(1),
+                eq(com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement.BLOQUE),
+                eq(BigDecimal.ZERO), eq(BigDecimal.ZERO),
+                org.mockito.ArgumentMatchers.contains("diffère du prix convenu"));
     }
 }
