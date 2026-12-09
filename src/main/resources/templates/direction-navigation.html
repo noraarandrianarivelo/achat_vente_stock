@@ -26,6 +26,8 @@
        th:if="${session.role == 'MAGASINIER'}" th:href="@{/suivi-achats/commandes}">Bons de commande</a>
     <a class="nav-link" th:classappend="${page == 'factures'} ? 'active'"
        th:if="${session.role == 'DIRECTEUR_FINANCIER'}" th:href="@{/suivi-achats/factures}">Factures fournisseurs</a>
+    <a class="nav-link" th:classappend="${page == 'retours'} ? 'active'"
+       th:if="${session.role == 'MAGASINIER'}" th:href="@{/suivi-achats/retours}">Bons de retour</a>
 </th:block>
 </body>
 </html>

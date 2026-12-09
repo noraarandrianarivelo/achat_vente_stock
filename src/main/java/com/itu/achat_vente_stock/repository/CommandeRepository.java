@@ -101,6 +101,11 @@ public class CommandeRepository {
                           String motifBlocage, BigDecimal resteALivrer) {
     }
 
+    public record BonRetour(int id, String numero, int receptionId, String commande, String fournisseur,
+                            String produit, String unite, BigDecimal quantite, String motif,
+                            LocalDateTime dateRetour, String magasinier, String statut) {
+    }
+
     public String creer(int propositionId, int createurId) {
         jdbc.sql("""
                 INSERT INTO bons_commande (proposition_id, numero, createur_id)
@@ -186,6 +191,42 @@ public class CommandeRepository {
                 JOIN utilisateurs u ON u.id = r.receptionnaire_id
                 ORDER BY r.date_reception DESC, r.id DESC
                 """).query(Reception.class).list();
+    }
+
+    public List<BonRetour> listerBonsRetour() {
+        return jdbc.sql("""
+                SELECT br.id, br.numero, br.reception_id, c.numero AS commande,
+                       f.nom AS fournisseur,
+                       COALESCE(pr.nom, r.article_hors_catalogue) AS produit,
+                       pr.unite, br.quantite, br.motif, br.date_retour, u.nom AS magasinier, br.statut
+                FROM bons_retour br
+                JOIN receptions r ON r.id = br.reception_id
+                JOIN bons_commande c ON c.id = r.commande_id
+                JOIN propositions_achat pa ON pa.id = c.proposition_id
+                JOIN offres_fournisseurs o ON o.id = pa.offre_id
+                JOIN fournisseurs f ON f.id = o.fournisseur_id
+                LEFT JOIN produits pr ON pr.id = r.produit_id
+                JOIN utilisateurs u ON u.id = br.utilisateur_id
+                ORDER BY br.date_retour DESC, br.id DESC
+                """).query(BonRetour.class).list();
+    }
+
+    public Optional<String> creerBonRetourDepuisReception(int receptionId, int utilisateurId) {
+        jdbc.sql("""
+                INSERT INTO bons_retour (reception_id, numero, quantite, motif, utilisateur_id)
+                SELECT r.id, 'BRT-' || r.id, r.quantite_refusee, r.observation, :utilisateur
+                FROM receptions r
+                WHERE r.id = :reception AND r.quantite_refusee > 0
+                ON CONFLICT (reception_id) DO NOTHING
+                """).param("reception", receptionId).param("utilisateur", utilisateurId).update();
+
+        return jdbc.sql("SELECT numero FROM bons_retour WHERE reception_id = :reception")
+                .param("reception", receptionId).query(String.class).optional();
+    }
+
+    public Optional<Integer> receptionPourJeton(UUID jeton) {
+        return jdbc.sql("SELECT id FROM receptions WHERE jeton_saisie = :jeton")
+                .param("jeton", jeton).query(Integer.class).optional();
     }
 
     public boolean receptionDejaSaisie(UUID jeton) {
