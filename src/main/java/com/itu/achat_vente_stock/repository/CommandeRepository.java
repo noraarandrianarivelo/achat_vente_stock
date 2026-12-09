@@ -55,6 +55,11 @@ public class CommandeRepository {
         }
     }
 
+    public record BonCommande(int id, String numero, LocalDateTime dateCommande, String fournisseur, String produit,
+                              String unite, BigDecimal quantite, BigDecimal prixUnitaire, BigDecimal montantTotal,
+                              int delaiLivraisonJours, String statut) {
+    }
+
     public record Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
                             BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
                             String receptionnaire, String observation) {
@@ -87,6 +92,21 @@ public class CommandeRepository {
 
     public List<Commande> listerCommandes() {
         return jdbc.sql(COMMANDES + " ORDER BY c.date_commande DESC, c.id DESC").query(Commande.class).list();
+    }
+
+    public List<BonCommande> listerBonsCommande() {
+        return jdbc.sql("""
+                SELECT c.id, c.numero, c.date_commande, f.nom AS fournisseur, pr.nom AS produit, pr.unite,
+                       p.quantite, p.prix_unitaire, p.montant_total, p.delai_livraison_jours, c.statut
+                FROM bons_commande c
+                JOIN propositions_achat p ON p.id = c.proposition_id
+                JOIN besoins b ON b.id = p.besoin_id
+                JOIN produits pr ON pr.id = b.produit_id
+                JOIN offres_fournisseurs o ON o.id = p.offre_id
+                JOIN fournisseurs f ON f.id = o.fournisseur_id
+                WHERE p.statut = 'APPROUVEE' AND p.validateur_direction_id IS NOT NULL
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(BonCommande.class).list();
     }
 
     public Commande commande(int id) {
