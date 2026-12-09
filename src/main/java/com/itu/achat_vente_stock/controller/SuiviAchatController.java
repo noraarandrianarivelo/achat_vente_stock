@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +21,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.itu.achat_vente_stock.service.PropositionService;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Controller
 @RequestMapping("/suivi-achats")
