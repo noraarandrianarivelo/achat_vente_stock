@@ -70,4 +70,22 @@ public class StockRepository {
                 """).param("besoinId", besoinId).param("utilisateurId", utilisateurId)
                 .param("quantite", quantite).update();
     }
+
+    public void crediter(int produitId, BigDecimal quantite) {
+        jdbc.sql("""
+                INSERT INTO stocks (produit_id, quantite_stock)
+                VALUES (:produitId, :quantite)
+                ON CONFLICT (produit_id) DO UPDATE
+                SET quantite_stock = stocks.quantite_stock + EXCLUDED.quantite_stock
+                """).param("produitId", produitId).param("quantite", quantite).update();
+    }
+
+    public void mettreEnQuarantaine(int produitId, BigDecimal quantite) {
+        jdbc.sql("""
+                INSERT INTO stocks_quarantaine (produit_id, quantite_stock)
+                VALUES (:produitId, :quantite)
+                ON CONFLICT (produit_id) DO UPDATE
+                SET quantite_stock = stocks_quarantaine.quantite_stock + EXCLUDED.quantite_stock
+                """).param("produitId", produitId).param("quantite", quantite).update();
+    }
 }

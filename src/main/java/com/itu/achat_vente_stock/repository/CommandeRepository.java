@@ -68,10 +68,22 @@ public class CommandeRepository {
                             BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
                             String receptionnaire, String observation, Integer articleRecuId,
                             int articleCommandeId, BigDecimal quantiteCommandee,
-                            BigDecimal quantiteAccepteeCumulee) {
+                            BigDecimal quantiteAccepteeCumulee, BigDecimal quantiteQuarantaine,
+                            BigDecimal quantiteSurplusAcceptee) {
+        public Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
+                         BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
+                         String receptionnaire, String observation, Integer articleRecuId,
+                         int articleCommandeId, BigDecimal quantiteCommandee,
+                         BigDecimal quantiteAccepteeCumulee) {
+            this(id, commande, produit, unite, dateReception, quantiteRecue, quantiteAcceptee,
+                    quantiteRefusee, receptionnaire, observation, articleRecuId, articleCommandeId,
+                    quantiteCommandee, quantiteAccepteeCumulee, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+
         public EtatReception etat() {
             if (articleRecuId == null || articleRecuId != articleCommandeId
-                    || quantiteRefusee.signum() > 0 || quantiteAcceptee.compareTo(quantiteRecue) < 0) {
+                    || quantiteRefusee.signum() > 0 || quantiteQuarantaine.signum() > 0
+                    || quantiteAcceptee.compareTo(quantiteRecue) < 0) {
                 return EtatReception.NON_CONFORME;
             }
             return quantiteAccepteeCumulee.compareTo(quantiteCommandee) < 0
@@ -164,7 +176,8 @@ public class CommandeRepository {
                            SELECT SUM(r2.quantite_acceptee)
                            FROM receptions r2
                            WHERE r2.commande_id = c.id AND r2.produit_id = b.produit_id
-                       ), 0) AS quantite_acceptee_cumulee
+                       ), 0) AS quantite_acceptee_cumulee,
+                       r.quantite_quarantaine, r.quantite_surplus_acceptee
                 FROM receptions r
                 JOIN bons_commande c ON c.id = r.commande_id
                 JOIN propositions_achat pa ON pa.id = c.proposition_id
@@ -182,15 +195,20 @@ public class CommandeRepository {
 
     public void enregistrerReception(int commandeId, Integer produitId, String articleHorsCatalogue,
                                      int receptionnaireId, BigDecimal recue, BigDecimal acceptee,
+                                     BigDecimal quarantaine, BigDecimal surplusAcceptee,
                                      String observation, UUID jeton) {
+        BigDecimal refusee = recue.subtract(acceptee).subtract(quarantaine);
         jdbc.sql("""
                 INSERT INTO receptions (commande_id, produit_id, article_hors_catalogue, receptionnaire_id, quantite_recue,
-                                        quantite_acceptee, quantite_refusee, observation, jeton_saisie)
-                VALUES (:commande, :produit, :article, :utilisateur, :recue, :acceptee, :refusee, :observation, :jeton)
+                                        quantite_acceptee, quantite_refusee, quantite_quarantaine,
+                                        quantite_surplus_acceptee, observation, jeton_saisie)
+                VALUES (:commande, :produit, :article, :utilisateur, :recue, :acceptee, :refusee,
+                        :quarantaine, :surplus, :observation, :jeton)
                 ON CONFLICT (jeton_saisie) DO NOTHING
                 """).param("commande", commandeId).param("produit", produitId).param("article", articleHorsCatalogue)
                 .param("utilisateur", receptionnaireId)
-                .param("recue", recue).param("acceptee", acceptee).param("refusee", recue.subtract(acceptee))
+                .param("recue", recue).param("acceptee", acceptee).param("refusee", refusee)
+                .param("quarantaine", quarantaine).param("surplus", surplusAcceptee)
                 .param("observation", observation).param("jeton", jeton).update();
     }
 

@@ -78,11 +78,12 @@ public class SuiviAchatController {
                                         @RequestParam(defaultValue = "") String articleHorsCatalogue,
                                         @RequestParam BigDecimal quantiteRecue,
                                         @RequestParam(required = false) BigDecimal quantiteAcceptee,
+                                        @RequestParam(required = false, defaultValue = "0") BigDecimal quantiteQuarantaine,
                                         @RequestParam(defaultValue = "") String observation, @RequestParam UUID jetonSaisie,
                                         Model model, RedirectAttributes redirect) {
         try {
             suivi.enregistrerReception(utilisateurId, commandeId, produitId, articleHorsCatalogue,
-                    quantiteRecue, quantiteAcceptee, observation, jetonSaisie);
+                    quantiteRecue, quantiteAcceptee, quantiteQuarantaine, observation, jetonSaisie);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             renseignerFormulaire(model, commandeId);
             model.addAttribute("erreur", exception.getMessage());
@@ -90,6 +91,7 @@ public class SuiviAchatController {
             model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
             model.addAttribute("quantiteRecue", quantiteRecue.toString());
             model.addAttribute("quantiteAcceptee", quantiteAcceptee == null ? "" : quantiteAcceptee.toString());
+            model.addAttribute("quantiteQuarantaine", quantiteQuarantaine.toString());
             model.addAttribute("observation", observation);
             model.addAttribute("jetonSaisie", jetonSaisie);
             return "suivi-reception-form";

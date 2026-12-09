@@ -18,6 +18,7 @@ import com.itu.achat_vente_stock.repository.CommandeRepository.Facture;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement;
 import com.itu.achat_vente_stock.repository.ProduitRepository;
+import com.itu.achat_vente_stock.repository.StockRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
 
 @Service
@@ -28,12 +29,14 @@ public class SuiviAchatService {
     private final CommandeRepository commandes;
     private final ProduitRepository produits;
     private final UtilisateurRepository utilisateurs;
+    private final StockRepository stock;
 
     public SuiviAchatService(CommandeRepository commandes, ProduitRepository produits,
-                             UtilisateurRepository utilisateurs) {
+                             UtilisateurRepository utilisateurs, StockRepository stock) {
         this.commandes = commandes;
         this.produits = produits;
         this.utilisateurs = utilisateurs;
+        this.stock = stock;
     }
 
     public void verifierRole(int utilisateurId, String role) {
@@ -66,7 +69,8 @@ public class SuiviAchatService {
 
     @Transactional
     public void enregistrerReception(int utilisateurId, int commandeId, int produitId, String libelle,
-                                     BigDecimal recue, BigDecimal acceptee, String observation, UUID jeton) {
+                                     BigDecimal recue, BigDecimal acceptee, BigDecimal quarantaine,
+                                     String observation, UUID jeton) {
         verifierRole(utilisateurId, ROLE_MAGASINIER);
         var commande = commandes.verrouillerCommande(commandeId);
         if (commandes.receptionDejaSaisie(jeton)) {
@@ -74,27 +78,50 @@ public class SuiviAchatService {
         }
         String articleHorsCatalogue = verifierArticle(produitId, libelle);
         verifierNombre(recue, 9, 3, false, "Quantité reçue");
+        verifierNombre(quarantaine == null ? BigDecimal.ZERO : quarantaine, 9, 3, true, "Quantité en quarantaine");
+        if (quarantaine == null) {
+            quarantaine = BigDecimal.ZERO;
+        }
         observation = observation.strip();
         if (observation.length() > 1000) {
             throw new IllegalArgumentException("Limitez l'observation à 1000 caractères.");
         }
 
-        BigDecimal maximum = commande.produitId() == produitId
-                ? recue.min(commande.resteALivrer()) : BigDecimal.ZERO;
+        boolean articleConforme = commande.produitId() == produitId;
         if (acceptee == null) {
-            acceptee = maximum;
+            acceptee = articleConforme ? recue.min(commande.resteALivrer()) : BigDecimal.ZERO;
         }
         verifierNombre(acceptee, 9, 3, true, "Quantité acceptée");
-        if (acceptee.compareTo(maximum) > 0) {
-            throw new IllegalArgumentException("La quantité acceptée ne peut dépasser " + maximum.stripTrailingZeros()
-                    .toPlainString() + ". Seule la quantité conforme restant à livrer peut être acceptée.");
+
+        if (!articleConforme && quarantaine.signum() > 0) {
+            throw new IllegalArgumentException("Une quantité en quarantaine ne peut être saisie que pour le produit commandé.");
         }
-        if (acceptee.compareTo(recue) < 0 && observation.isBlank()) {
-            throw new IllegalArgumentException("Indiquez une observation pour les marchandises refusées ou non conformes.");
+        if (acceptee.add(quarantaine).compareTo(recue) > 0) {
+            throw new IllegalArgumentException("La somme des quantités acceptées et mises en quarantaine ne peut dépasser la quantité reçue.");
         }
 
+        BigDecimal refusee = recue.subtract(acceptee).subtract(quarantaine);
+        if (refusee.signum() < 0) {
+            throw new IllegalArgumentException("La quantité refusée ne peut pas être négative.");
+        }
+        if ((!articleConforme || refusee.signum() > 0 || quarantaine.signum() > 0) && observation.isBlank()) {
+            throw new IllegalArgumentException("Indiquez une observation pour les marchandises refusées, non conformes ou mises en quarantaine.");
+        }
+
+        BigDecimal surplus = articleConforme
+                ? acceptee.subtract(commande.resteALivrer()).max(BigDecimal.ZERO)
+                : BigDecimal.ZERO;
+
         commandes.enregistrerReception(commandeId, produitId == 0 ? null : produitId, articleHorsCatalogue,
-                utilisateurId, recue, acceptee, observation, jeton);
+                utilisateurId, recue, acceptee, quarantaine, surplus, observation, jeton);
+
+        if (articleConforme && acceptee.signum() > 0) {
+            stock.crediter(produitId, acceptee);
+        }
+        if (articleConforme && quarantaine.signum() > 0) {
+            stock.mettreEnQuarantaine(produitId, quarantaine);
+        }
+
         commande = commandes.commande(commandeId);
         commandes.marquerReception(commande);
         rapprocherFactures(commande);
