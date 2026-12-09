@@ -60,9 +60,23 @@ public class CommandeRepository {
                               int delaiLivraisonJours, String statut) {
     }
 
+    public enum EtatReception {
+        CONFORME, PARTIELLE, NON_CONFORME
+    }
+
     public record Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
                             BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
-                            String receptionnaire, String observation) {
+                            String receptionnaire, String observation, Integer articleRecuId,
+                            int articleCommandeId, BigDecimal quantiteCommandee,
+                            BigDecimal quantiteAccepteeCumulee) {
+        public EtatReception etat() {
+            if (articleRecuId == null || articleRecuId != articleCommandeId
+                    || quantiteRefusee.signum() > 0 || quantiteAcceptee.compareTo(quantiteRecue) < 0) {
+                return EtatReception.NON_CONFORME;
+            }
+            return quantiteAccepteeCumulee.compareTo(quantiteCommandee) < 0
+                    ? EtatReception.PARTIELLE : EtatReception.CONFORME;
+        }
     }
 
     public enum StatutPaiement {
@@ -141,13 +155,21 @@ public class CommandeRepository {
 
     public List<Reception> listerReceptions() {
         return jdbc.sql("""
-                SELECT r.id, c.numero AS commande, COALESCE(p.nom, r.article_hors_catalogue) AS produit,
-                       p.unite, r.date_reception,
+                SELECT r.id, c.numero AS commande, COALESCE(pr.nom, r.article_hors_catalogue) AS produit,
+                       pr.unite, r.date_reception,
                        r.quantite_recue, r.quantite_acceptee, r.quantite_refusee, u.nom AS receptionnaire,
-                       r.observation
+                       r.observation, r.produit_id AS article_recu_id, b.produit_id AS article_commande_id,
+                       pa.quantite AS quantite_commandee,
+                       COALESCE((
+                           SELECT SUM(r2.quantite_acceptee)
+                           FROM receptions r2
+                           WHERE r2.commande_id = c.id AND r2.produit_id = b.produit_id
+                       ), 0) AS quantite_acceptee_cumulee
                 FROM receptions r
                 JOIN bons_commande c ON c.id = r.commande_id
-                LEFT JOIN produits p ON p.id = r.produit_id
+                JOIN propositions_achat pa ON pa.id = c.proposition_id
+                JOIN besoins b ON b.id = pa.besoin_id
+                LEFT JOIN produits pr ON pr.id = r.produit_id
                 JOIN utilisateurs u ON u.id = r.receptionnaire_id
                 ORDER BY r.date_reception DESC, r.id DESC
                 """).query(Reception.class).list();

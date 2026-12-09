@@ -89,6 +89,9 @@ public class SuiviAchatService {
             throw new IllegalArgumentException("La quantité acceptée ne peut dépasser " + maximum.stripTrailingZeros()
                     .toPlainString() + ". Seule la quantité conforme restant à livrer peut être acceptée.");
         }
+        if (acceptee.compareTo(recue) < 0 && observation.isBlank()) {
+            throw new IllegalArgumentException("Indiquez une observation pour les marchandises refusées ou non conformes.");
+        }
 
         commandes.enregistrerReception(commandeId, produitId == 0 ? null : produitId, articleHorsCatalogue,
                 utilisateurId, recue, acceptee, observation, jeton);
