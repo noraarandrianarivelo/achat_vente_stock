@@ -7,30 +7,38 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.itu.achat_vente_stock.entities.PropositionAchat;
+import com.itu.achat_vente_stock.entities.PropositionAchat.DecisionFinanciere;
+import com.itu.achat_vente_stock.entities.Utilisateur;
 import com.itu.achat_vente_stock.repository.BesoinRepository;
+import com.itu.achat_vente_stock.repository.CommandeRepository;
 import com.itu.achat_vente_stock.repository.PropositionAchatRepository;
 import com.itu.achat_vente_stock.repository.StockRepository;
 import com.itu.achat_vente_stock.repository.StockRepository.SituationBesoin;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
 import com.itu.achat_vente_stock.service.ComparaisonService.ResultatComparaison;
-import com.itu.achat_vente_stock.entities.Utilisateur;
 
 @Service
 public class PropositionService {
+
+    public static final String ROLE_DIRECTION = "DIRECTEUR_GENERAL";
+    public static final String ROLE_FINANCE = "DIRECTEUR_FINANCIER";
 
     private final BesoinRepository besoins;
     private final StockRepository stock;
     private final UtilisateurRepository utilisateurs;
     private final PropositionAchatRepository propositions;
     private final ComparaisonService comparaison;
+    private final CommandeRepository commandes;
 
     public PropositionService(BesoinRepository besoins, StockRepository stock, UtilisateurRepository utilisateurs,
-                              PropositionAchatRepository propositions, ComparaisonService comparaison) {
+                              PropositionAchatRepository propositions, ComparaisonService comparaison,
+                              CommandeRepository commandes) {
         this.besoins = besoins;
         this.stock = stock;
         this.utilisateurs = utilisateurs;
         this.propositions = propositions;
         this.comparaison = comparaison;
+        this.commandes = commandes;
     }
 
     // Situation calculée par la Personne 2 (demandé, distribué, stock, manquant).
@@ -85,19 +93,16 @@ public class PropositionService {
     }
 
 
-    // ===== Validation par la Direction (étape 9) =====
-
-    public static final String ROLE_DIRECTION = "DIRECTEUR_GENERAL";
-
-    public void verifierDirection(int utilisateurId) {
-        var utilisateur = utilisateurs.findById(utilisateurId).orElse(null);
-        if (utilisateur == null || !ROLE_DIRECTION.equals(utilisateur.getRole().getNom())) {
-            throw new SecurityException("Accès réservé à la Direction générale.");
+    public String verifierDirection(int utilisateurId) {
+        String role = utilisateur(utilisateurId).getRole().getNom();
+        if (!ROLE_DIRECTION.equals(role) && !ROLE_FINANCE.equals(role)) {
+            throw new SecurityException("Accès réservé aux directions générale et financière.");
         }
+        return role;
     }
 
-    public List<PropositionAchat> aValiderParDirection() {
-        return propositions.findByStatutAndValidateurDirectionIsNullOrderByDateCreationAscIdAsc(PropositionAchat.A_VALIDER);
+    public List<PropositionAchat> lister() {
+        return propositions.findAllByOrderByDateCreationDescIdDesc();
     }
 
     public PropositionAchat proposition(int id) {
@@ -110,20 +115,40 @@ public class PropositionService {
         return comparaison.comparer(proposition.getBesoin().getProduit().getId(), proposition.getQuantite());
     }
 
-    @Transactional
-    public void validerParDirection(int propositionId, int validateurId) {
-        var proposition = propositionVerrouillee(propositionId);
-        proposition.validerParDirection(validateur(proposition, validateurId));
+    public String numeroCommande(int propositionId) {
+        return commandes.numeroPourProposition(propositionId).orElse(null);
     }
 
     @Transactional
-    public void refuserParDirection(int propositionId, int validateurId, String motif) {
+    public void deciderParFinance(int propositionId, int validateurId, DecisionFinanciere decision, String motif) {
+        var validateur = validateur(validateurId, ROLE_FINANCE);
         motif = motif.strip();
         if (motif.isEmpty() || motif.length() > 1000) {
-            throw new IllegalArgumentException("Indiquez le motif du refus (1 à 1000 caractères).");
+            throw new IllegalArgumentException("Indiquez le motif de la décision (1 à 1000 caractères).");
+        }
+        if (decision == null) {
+            throw new IllegalArgumentException("Choisissez une décision.");
         }
         var proposition = propositionVerrouillee(propositionId);
-        proposition.refuserParDirection(validateur(proposition, validateurId), motif);
+        verifierAuteur(proposition, validateurId);
+        proposition.deciderParFinance(validateur, decision, motif);
+    }
+
+    @Transactional
+    public String validerParDirection(int propositionId, int validateurId) {
+        var validateur = validateur(validateurId, ROLE_DIRECTION);
+        var proposition = propositionVerrouillee(propositionId);
+        verifierAuteur(proposition, validateurId);
+        proposition.validerParDirection(validateur);
+        return commandes.creer(propositionId, validateurId);
+    }
+
+    @Transactional
+    public void refuserParDirection(int propositionId, int validateurId) {
+        var validateur = validateur(validateurId, ROLE_DIRECTION);
+        var proposition = propositionVerrouillee(propositionId);
+        verifierAuteur(proposition, validateurId);
+        proposition.refuserParDirection(validateur);
         // Le besoin redevient « approuvé » : l'acheteur peut choisir un autre fournisseur.
         proposition.getBesoin().setStatut("APPROUVE");
     }
@@ -133,12 +158,22 @@ public class PropositionService {
                 .orElseThrow(() -> new NoSuchElementException("Proposition introuvable."));
     }
 
-    // Contrôle côté serveur : le validateur ne peut pas être celui qui a créé la proposition.
-    private Utilisateur validateur(PropositionAchat proposition, int validateurId) {
+    private void verifierAuteur(PropositionAchat proposition, int validateurId) {
         if (proposition.getAcheteur().getId() == validateurId) {
             throw new SecurityException("Le créateur d'une proposition ne peut pas la valider.");
         }
-        return utilisateurs.findById(validateurId)
-                .orElseThrow(() -> new NoSuchElementException("Utilisateur introuvable."));
+    }
+
+    private Utilisateur validateur(int validateurId, String role) {
+        var utilisateur = utilisateur(validateurId);
+        if (!role.equals(utilisateur.getRole().getNom())) {
+            throw new SecurityException("Votre rôle ne permet pas d'enregistrer cette décision.");
+        }
+        return utilisateur;
+    }
+
+    private Utilisateur utilisateur(int utilisateurId) {
+        return utilisateurs.findById(utilisateurId)
+                .orElseThrow(() -> new SecurityException("Utilisateur introuvable."));
     }
 }

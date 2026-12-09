@@ -14,8 +14,7 @@ import com.itu.achat_vente_stock.entities.PropositionAchat;
 
 public interface PropositionAchatRepository extends JpaRepository<PropositionAchat, Integer> {
 
-    // Propositions qui attendent la décision de la Direction.
-    List<PropositionAchat> findByStatutAndValidateurDirectionIsNullOrderByDateCreationAscIdAsc(String statut);
+    List<PropositionAchat> findAllByOrderByDateCreationDescIdDesc();
 
     // Empêche deux décisions simultanées sur la même proposition.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

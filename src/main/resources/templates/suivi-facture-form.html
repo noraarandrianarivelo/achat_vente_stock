@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nouvelle facture fournisseur | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('factures')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Nouvelle facture fournisseur</h1>
+            <a th:href="@{/suivi-achats/factures}">Retour aux factures</a>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <p th:if="${#lists.isEmpty(commandes)}">Aucun bon de commande disponible.</p>
+        <section class="besoin-card" th:unless="${#lists.isEmpty(commandes)}">
+            <form class="besoin-form" method="post" th:action="@{/suivi-achats/factures}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <th:block th:replace="~{suivi-achat-champs :: commandeEtArticle('Article facturé')}"></th:block>
+                <div class="form-group">
+                    <label for="numero">Numéro de facture fournisseur</label>
+                    <input id="numero" name="numero" maxlength="100" required th:value="${numero}">
+                </div>
+                <div class="form-group">
+                    <label for="dateFacture">Date de la facture</label>
+                    <input id="dateFacture" name="dateFacture" type="date" required th:value="${dateFacture}">
+                </div>
+                <div class="form-group">
+                    <label for="quantiteFacturee">Quantité facturée</label>
+                    <input id="quantiteFacturee" name="quantiteFacturee" type="number" min="0.001" max="999999999.999"
+                           step="0.001" required th:value="${quantiteFacturee}">
+                </div>
+                <div class="form-group">
+                    <label for="montant">Montant total facturé (Ar)</label>
+                    <input id="montant" name="montant" type="number" min="0.01" max="99999999999999.99"
+                           step="0.01" required th:value="${montant}">
+                </div>
+                <button type="submit">Enregistrer la facture</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

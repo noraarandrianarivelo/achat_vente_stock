@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="commandeEtArticle(libelleArticle)">
+    <div class="form-group">
+        <label for="commandeId">Bon de commande</label>
+        <select id="commandeId" name="commandeId" required>
+            <option value="">Choisir une commande</option>
+            <option th:each="c : ${commandes}" th:value="${c.id}" th:selected="${c.id == commandeId}"
+                    th:text="${c.numero + ' · ' + c.fournisseur + ' · ' + c.produit + ' · ' + c.quantite.stripTrailingZeros().toPlainString() + ' ' + c.unite}"></option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="produitId" th:text="${libelleArticle}"></label>
+        <select id="produitId" name="produitId" required>
+            <option value="">Choisir un article</option>
+            <option th:each="p : ${produits}" th:value="${p.id}" th:selected="${p.id == produitId}"
+                    th:text="${p.nom + ' (' + p.unite + ')'}"></option>
+            <option value="0" th:selected="${produitId == 0}">Autre article (hors catalogue)</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="articleHorsCatalogue">Libellé si l’article est hors catalogue</label>
+        <input id="articleHorsCatalogue" name="articleHorsCatalogue" maxlength="150" th:value="${articleHorsCatalogue}">
+    </div>
+</th:block>
+</body>
+</html>

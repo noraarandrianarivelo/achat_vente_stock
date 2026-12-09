@@ -1,0 +1,162 @@
+package com.itu.achat_vente_stock.controller;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttribute;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.itu.achat_vente_stock.service.PropositionService;
+import com.itu.achat_vente_stock.service.SuiviAchatService;
+
+@Controller
+@RequestMapping("/suivi-achats")
+public class SuiviAchatController {
+
+    private final SuiviAchatService suivi;
+
+    public SuiviAchatController(SuiviAchatService suivi) {
+        this.suivi = suivi;
+    }
+
+    @ModelAttribute
+    void verifierConnexion(HttpServletRequest request) {
+        var session = request.getSession(false);
+        if (session == null || !(session.getAttribute("utilisateurId") instanceof Integer)) {
+            throw new ConnexionRequise();
+        }
+        if ("POST".equals(request.getMethod())) {
+            var jeton = session.getAttribute("jetonAchat");
+            if (jeton == null || !jeton.equals(request.getParameter("jeton"))) {
+                throw new SecurityException("Formulaire expiré. Rechargez la page.");
+            }
+        }
+    }
+
+    @GetMapping("/receptions")
+    public String receptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("receptions", suivi.receptions());
+        model.addAttribute("commandesEnAttente", suivi.commandes().stream()
+                .filter(commande -> commande.resteALivrer().signum() > 0).toList());
+        return "suivi-receptions";
+    }
+
+    @GetMapping("/receptions/nouveau")
+    public String nouvelleReception(@SessionAttribute("utilisateurId") int utilisateurId,
+                                     @RequestParam(required = false) Integer commandeId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        renseignerFormulaire(model, commandeId);
+        model.addAttribute("jetonSaisie", UUID.randomUUID());
+        return "suivi-reception-form";
+    }
+
+    @PostMapping("/receptions")
+    public String enregistrerReception(@SessionAttribute("utilisateurId") int utilisateurId,
+                                        @RequestParam int commandeId, @RequestParam int produitId,
+                                        @RequestParam(defaultValue = "") String articleHorsCatalogue,
+                                        @RequestParam BigDecimal quantiteRecue,
+                                        @RequestParam(required = false) BigDecimal quantiteAcceptee,
+                                        @RequestParam(defaultValue = "") String observation, @RequestParam UUID jetonSaisie,
+                                        Model model, RedirectAttributes redirect) {
+        try {
+            suivi.enregistrerReception(utilisateurId, commandeId, produitId, articleHorsCatalogue,
+                    quantiteRecue, quantiteAcceptee, observation, jetonSaisie);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            renseignerFormulaire(model, commandeId);
+            model.addAttribute("erreur", exception.getMessage());
+            model.addAttribute("produitId", produitId);
+            model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
+            model.addAttribute("quantiteRecue", quantiteRecue.toString());
+            model.addAttribute("quantiteAcceptee", quantiteAcceptee == null ? "" : quantiteAcceptee.toString());
+            model.addAttribute("observation", observation);
+            model.addAttribute("jetonSaisie", jetonSaisie);
+            return "suivi-reception-form";
+        }
+        redirect.addFlashAttribute("message", "Bon de réception enregistré.");
+        return "redirect:/suivi-achats/receptions";
+    }
+
+    @GetMapping("/factures")
+    public String factures(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
+        model.addAttribute("factures", suivi.factures());
+        return "suivi-factures";
+    }
+
+    @GetMapping("/factures/nouveau")
+    public String nouvelleFacture(@SessionAttribute("utilisateurId") int utilisateurId,
+                                   @RequestParam(required = false) Integer commandeId, Model model) {
+        suivi.verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
+        renseignerFormulaire(model, commandeId);
+        return "suivi-facture-form";
+    }
+
+    @PostMapping("/factures")
+    public String enregistrerFacture(@SessionAttribute("utilisateurId") int utilisateurId,
+                                      @RequestParam int commandeId, @RequestParam int produitId,
+                                      @RequestParam(defaultValue = "") String articleHorsCatalogue,
+                                      @RequestParam(defaultValue = "") String numero,
+                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFacture,
+                                      @RequestParam BigDecimal quantiteFacturee, @RequestParam BigDecimal montant,
+                                      Model model, RedirectAttributes redirect) {
+        try {
+            suivi.enregistrerFacture(utilisateurId, commandeId, produitId, articleHorsCatalogue,
+                    numero, dateFacture, quantiteFacturee, montant);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            renseignerFormulaire(model, commandeId);
+            model.addAttribute("erreur", exception.getMessage());
+            model.addAttribute("produitId", produitId);
+            model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
+            model.addAttribute("numero", numero);
+            model.addAttribute("dateFacture", dateFacture);
+            model.addAttribute("quantiteFacturee", quantiteFacturee.toString());
+            model.addAttribute("montant", montant.toString());
+            return "suivi-facture-form";
+        }
+        redirect.addFlashAttribute("message", "Facture enregistrée.");
+        return "redirect:/suivi-achats/factures";
+    }
+
+    private void renseignerFormulaire(Model model, Integer commandeId) {
+        var commandes = suivi.commandes();
+        model.addAttribute("commandes", commandes);
+        model.addAttribute("produits", suivi.produits());
+        model.addAttribute("commandeId", commandeId);
+        commandes.stream().filter(commande -> Integer.valueOf(commande.id()).equals(commandeId)).findFirst()
+                .ifPresent(commande -> model.addAttribute("produitId", commande.produitId()));
+    }
+
+    @ExceptionHandler(ConnexionRequise.class)
+    String connexionRequise() {
+        return "redirect:/login";
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    ResponseEntity<String> accesInterdit(SecurityException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    ResponseEntity<String> introuvable(NoSuchElementException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(exception.getMessage());
+    }
+
+    private static class ConnexionRequise extends RuntimeException {
+    }
+}

@@ -13,6 +13,7 @@
         <div class="marque">AVS<span>.</span></div>
         <p class="sidebar-description">Gestion commerciale</p>
         <nav class="navigation" aria-label="Espace employé">
+            <th:block th:replace="~{direction-navigation :: liens('besoins')}"></th:block>
             <span class="nav-label">ESPACE EMPLOYÉ</span>
             <a class="nav-link" th:href="@{/utilisateur/{id}(id=${session.utilisateurId})}">Mon profil</a>
             <a class="nav-link" th:href="@{/besoins/nouveau}">Créer un besoin</a>
