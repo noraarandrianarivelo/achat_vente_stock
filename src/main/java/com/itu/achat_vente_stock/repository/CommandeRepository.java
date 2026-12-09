@@ -1,6 +1,7 @@
 package com.itu.achat_vente_stock.repository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,10 +37,18 @@ public class CommandeRepository {
             SELECT f.id, f.numero, c.numero AS commande, COALESCE(pr.nom, f.article_hors_catalogue) AS produit, f.produit_id,
                    f.quantite_facturee, f.montant, f.date_facture, f.statut_paiement, f.quantite_autorisee,
                    f.montant_autorise, f.motif_blocage,
-                   GREATEST(c.quantite - c.quantite_acceptee, 0) AS reste_a_livrer
+                   GREATEST(c.quantite - c.quantite_acceptee, 0) AS reste_a_livrer,
+                   pa.prix_unitaire AS prix_unitaire_commande,
+                   COALESCE(ret.quantite_retournee, 0) AS quantite_retournee
             FROM factures f
             JOIN (%s) c ON c.id = f.commande_id
             LEFT JOIN produits pr ON pr.id = f.produit_id
+            JOIN bons_commande bc ON bc.id = f.commande_id
+            JOIN propositions_achat pa ON pa.id = bc.proposition_id
+            LEFT JOIN LATERAL (
+                SELECT SUM(r.quantite_refusee) AS quantite_retournee
+                FROM receptions r WHERE r.commande_id = c.id
+            ) ret ON TRUE
             """.formatted(COMMANDES);
 
     private final JdbcClient jdbc;
@@ -98,7 +107,14 @@ public class CommandeRepository {
     public record Facture(int id, String numero, String commande, String produit,
                           Integer produitId, BigDecimal quantiteFacturee, BigDecimal montant, LocalDate dateFacture,
                           StatutPaiement statutPaiement, BigDecimal quantiteAutorisee, BigDecimal montantAutorise,
-                          String motifBlocage, BigDecimal resteALivrer) {
+                          String motifBlocage, BigDecimal resteALivrer, BigDecimal prixUnitaireCommande,
+                          BigDecimal quantiteRetournee) {
+        public BigDecimal prixUnitaireFacture() {
+            if (quantiteFacturee == null || quantiteFacturee.signum() == 0) {
+                return BigDecimal.ZERO;
+            }
+            return montant.divide(quantiteFacturee, 2, RoundingMode.HALF_UP);
+        }
     }
 
     public record BonRetour(int id, String numero, int receptionId, String commande, String fournisseur,
@@ -126,6 +142,15 @@ public class CommandeRepository {
                 WHERE p.statut = 'APPROUVEE'
                   AND c.statut IN ('EN_ATTENTE_RECEPTION', 'RECEPTION_PARTIELLE')
                   AND p.quantite > COALESCE(r.quantite_acceptee, 0)
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(Commande.class).list();
+    }
+
+    public List<Commande> listerCommandesPourFacture() {
+        return jdbc.sql(COMMANDES + """
+                WHERE p.statut = 'APPROUVEE'
+                  AND c.statut IN ('EN_ATTENTE_RECEPTION', 'RECEPTION_PARTIELLE',
+                                   'RECEPTION_COMPLETE', 'PAYEE')
                 ORDER BY c.date_commande DESC, c.id DESC
                 """).query(Commande.class).list();
     }

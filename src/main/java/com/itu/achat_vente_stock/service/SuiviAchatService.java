@@ -176,6 +176,20 @@ public class SuiviAchatService {
                 bloquer(facture, "L’article facturé diffère de l’article commandé.");
                 continue;
             }
+            if (facture.quantiteRetournee().signum() > 0
+                    && facture.quantiteFacturee().compareTo(disponible) > 0) {
+                bloquer(facture, "La facture dépasse les quantités acceptées après déduction des retours ("
+                        + facture.quantiteRetournee().stripTrailingZeros().toPlainString() + ").");
+                continue;
+            }
+            if (facture.prixUnitaireCommande() != null
+                    && facture.prixUnitaireFacture().compareTo(facture.prixUnitaireCommande()) != 0) {
+                bloquer(facture, "Le prix facturé ("
+                        + facture.prixUnitaireFacture().toPlainString()
+                        + " Ar) diffère du prix convenu ("
+                        + facture.prixUnitaireCommande().toPlainString() + " Ar).");
+                continue;
+            }
             if (commande.receptionEnregistree() && commande.quantiteAcceptee().signum() == 0) {
                 bloquer(facture, "Aucune marchandise conforme n’a été acceptée à la réception.");
                 continue;
@@ -185,16 +199,32 @@ public class SuiviAchatService {
                     bloquer(facture, "Les quantités réceptionnées sont déjà rapprochées d’autres factures.");
                 } else {
                     commandes.enregistrerRapprochement(facture.id(), StatutPaiement.EN_ATTENTE,
-                            BigDecimal.ZERO, BigDecimal.ZERO, null);
+                            BigDecimal.ZERO, BigDecimal.ZERO, "En attente de réception conforme.");
                 }
                 continue;
             }
+            if (facture.quantiteFacturee().compareTo(disponible) > 0
+                    && commande.resteALivrer().signum() > 0) {
+                BigDecimal quantite = disponible;
+                BigDecimal montantAutorise = facture.montant().multiply(quantite)
+                        .divide(facture.quantiteFacturee(), 2, RoundingMode.HALF_UP);
+                commandes.enregistrerRapprochement(facture.id(), StatutPaiement.PARTIEL,
+                        quantite, montantAutorise,
+                        "Facture supérieure aux quantités actuellement réceptionnées; reliquat en attente.");
+                disponible = disponible.subtract(quantite);
+                continue;
+            }
+            if (facture.quantiteFacturee().compareTo(disponible) > 0) {
+                bloquer(facture, "La facture dépasse la quantité réceptionnée et acceptée.");
+                continue;
+            }
             BigDecimal quantite = disponible.min(facture.quantiteFacturee());
-            BigDecimal montant = facture.montant().multiply(quantite)
+            BigDecimal montantAutorise = facture.montant().multiply(quantite)
                     .divide(facture.quantiteFacturee(), 2, RoundingMode.HALF_UP);
             StatutPaiement statut = quantite.compareTo(facture.quantiteFacturee()) == 0
                     ? StatutPaiement.AUTORISE : StatutPaiement.PARTIEL;
-            commandes.enregistrerRapprochement(facture.id(), statut, quantite, montant, null);
+            commandes.enregistrerRapprochement(facture.id(), statut, quantite,
+                    montantAutorise, null);
             disponible = disponible.subtract(quantite);
         }
     }
@@ -230,5 +260,9 @@ public class SuiviAchatService {
         return commandes.listerCommandes().stream()
                 .filter(commande -> commande.resteALivrer().signum() > 0)
                 .toList();
+    }
+
+    public List<Commande> commandesPourFacture() {
+        return commandes.listerCommandesPourFacture();
     }
 }
