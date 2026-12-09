@@ -54,6 +54,8 @@
                     <th scope="col">Reçue</th>
                     <th scope="col">Acceptée</th>
                     <th scope="col">Refusée</th>
+                    <th scope="col">Quarantaine</th>
+                    <th scope="col">Surplus accepté</th>
                     <th scope="col">État de réception</th>
                     <th scope="col">Magasinier</th>
                     <th scope="col">Observation</th>
@@ -66,7 +68,9 @@
                     <td th:text="${r.produit + (r.unite == null ? '' : ' (' + r.unite + ')')}"></td>
                     <td th:text="${r.quantiteRecue.stripTrailingZeros().toPlainString()}"></td>
                     <td th:text="${r.quantiteAcceptee.stripTrailingZeros().toPlainString()}"></td>
-                    <td th:text="${r.quantiteRefusee.stripTrailingZeros().toPlainString()}"></td>
+                    <td th:text="${r.quantiteRefusee.stripTrailingZeros().toPlainString()}" ></td>
+                    <td th:text="${r.quantiteQuarantaine.stripTrailingZeros().toPlainString()}" ></td>
+                    <td th:text="${r.quantiteSurplusAcceptee.stripTrailingZeros().toPlainString()}" ></td>
                     <td th:switch="${r.etat().name()}">
                         <th:block th:case="'CONFORME'">Conforme</th:block>
                         <th:block th:case="'PARTIELLE'">Livraison partielle conforme</th:block>
