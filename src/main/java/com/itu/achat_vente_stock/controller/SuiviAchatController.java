@@ -57,6 +57,13 @@ public class SuiviAchatController {
         return "suivi-receptions";
     }
 
+    @GetMapping("/commandes")
+    public String commandes(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("bonsCommande", suivi.bonsCommande());
+        return "suivi-commandes";
+    }
+
     @GetMapping("/receptions/nouveau")
     public String nouvelleReception(@SessionAttribute("utilisateurId") int utilisateurId,
                                      @RequestParam(required = false) Integer commandeId, Model model) {

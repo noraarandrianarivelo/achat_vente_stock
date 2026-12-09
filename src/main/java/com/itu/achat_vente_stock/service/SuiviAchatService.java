@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.itu.achat_vente_stock.entities.Produit;
 import com.itu.achat_vente_stock.repository.CommandeRepository;
+import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Facture;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
@@ -45,6 +46,10 @@ public class SuiviAchatService {
 
     public List<Commande> commandes() {
         return commandes.listerCommandes();
+    }
+
+    public List<BonCommande> bonsCommande() {
+        return commandes.listerBonsCommande();
     }
 
     public List<Produit> produits() {
