@@ -3,6 +3,7 @@ package com.itu.achat_vente_stock;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
@@ -14,10 +15,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.itu.achat_vente_stock.controller.SuiviAchatController;
 import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
+import com.itu.achat_vente_stock.repository.CommandeRepository.BonRetour;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
@@ -85,7 +88,15 @@ class CommandeControllerTests {
                 new Reception(3, "BC-3", "Autre article", null, date,
                         new BigDecimal("3.000"), BigDecimal.ZERO, new BigDecimal("3.000"),
                         "Julie", "Article non conforme", null, 20,
-                        new BigDecimal("5.000"), BigDecimal.ZERO)));
+                        new BigDecimal("5.000"), BigDecimal.ZERO),
+                new Reception(4, "BC-4", "Papier", "ramette", date,
+                        BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE,
+                        "Julie", "À valider", 11, 11, BigDecimal.ONE, BigDecimal.ZERO,
+                        BigDecimal.ZERO, BigDecimal.ZERO, 40, "A_VALIDER"),
+                new Reception(5, "BC-5", "Papier", "ramette", date,
+                        BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE,
+                        "Julie", "Refusé par Achats", 11, 11, BigDecimal.ONE, BigDecimal.ZERO,
+                        BigDecimal.ZERO, BigDecimal.ZERO, 50, "REFUSE")));
 
         mvc.perform(get("/suivi-achats/receptions/etat").sessionAttr("utilisateurId", 4)
                         .sessionAttr("role", "MAGASINIER"))
@@ -95,6 +106,8 @@ class CommandeControllerTests {
                 .andExpect(content().string(containsString("BC-2")))
                 .andExpect(content().string(containsString("Non conforme")))
                 .andExpect(content().string(containsString("BC-3")))
+                .andExpect(content().string(containsString("Bon en attente de validation")))
+                .andExpect(content().string(containsString("Générer une nouvelle version")))
                 .andExpect(content().string(containsString("Quantité refusée")));
 
         verify(suivi).verifierRole(4, SuiviAchatService.ROLE_MAGASINIER);
@@ -128,5 +141,52 @@ class CommandeControllerTests {
 
         verify(suivi).verifierRole(4, SuiviAchatService.ROLE_MAGASINIER);
         verify(suivi).receptions();
+    }
+
+    @Test
+    void acheteurConsulteLesRetoursEnAttenteEtLeurDecision() throws Exception {
+        when(suivi.verifierAccesBonsRetour(6)).thenReturn("ACHETEUR");
+        when(suivi.bonsRetour()).thenReturn(List.of(new BonRetour(12, "BRT-12", 8,
+                "BC-4", "Fournisseur A", "Souris USB", "piece", new BigDecimal("2"),
+                "Deux souris défectueuses", LocalDateTime.of(2026, 12, 10, 9, 0), "Julie",
+                "A_VALIDER", null, null, null, null, null, null)));
+
+        mvc.perform(get("/suivi-achats/retours").sessionAttr("utilisateurId", 6)
+                        .sessionAttr("role", "ACHETEUR"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("BRT-12")))
+                .andExpect(content().string(containsString("À valider par Achats")))
+                .andExpect(content().string(containsString("Approuver")));
+
+        verify(suivi).verifierAccesBonsRetour(6);
+        verify(suivi).bonsRetour();
+    }
+
+    @Test
+    void acheteurPeutSoumettreSaDecision() throws Exception {
+        mvc.perform(post("/suivi-achats/retours/12/decision")
+                        .sessionAttr("utilisateurId", 6)
+                        .sessionAttr("role", "ACHETEUR")
+                        .sessionAttr("jetonAchat", "token")
+                        .param("jeton", "token")
+                        .param("decision", "APPROUVE")
+                        .param("motif", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/suivi-achats/retours"));
+
+        verify(suivi).deciderBonRetour(6, 12, "APPROUVE", "");
+    }
+
+    @Test
+    void magasinierPeutConfirmerLeRetourEffectue() throws Exception {
+        mvc.perform(post("/suivi-achats/retours/12/confirmer")
+                        .sessionAttr("utilisateurId", 4)
+                        .sessionAttr("role", "MAGASINIER")
+                        .sessionAttr("jetonAchat", "token")
+                        .param("jeton", "token"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/suivi-achats/retours"));
+
+        verify(suivi).confirmerRetourEffectue(4, 12);
     }
 }

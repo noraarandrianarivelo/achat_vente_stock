@@ -16,6 +16,7 @@
            th:href="@{/achats/comparaison}">Comparer les offres</a>
         <a class="nav-link" th:classappend="${page == 'parametres'} ? 'active'"
            th:href="@{/achats/comparaison/parametres}">Paramètres de comparaison</a>
+      <a class="nav-link" th:href="@{/suivi-achats/retours}">Validation des bons de retour</a>
     </nav>
     <form th:action="@{/logout}" method="post" class="logout-form">
         <button type="submit" class="logout-btn">Se déconnecter</button>

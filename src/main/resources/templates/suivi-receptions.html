@@ -81,12 +81,15 @@
                     <td th:text="${r.receptionnaire}"></td>
                     <td th:text="${r.observation}"></td>
                     <td>
-                        <form th:if="${r.quantiteRefusee.signum() > 0}" method="post"
+                        <form th:if="${r.quantiteRefusee.signum() > 0 and (r.bonRetourStatut == null or r.bonRetourStatut == 'REFUSE')}" method="post"
                               th:action="@{/suivi-achats/retours/{id}/generer(id=${r.id})}">
                             <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
-                            <button type="submit">Générer le retour</button>
+                            <button type="submit"
+                                    th:text="${r.bonRetourStatut == 'REFUSE' ? 'Générer une nouvelle version' : 'Générer le retour'}">Générer le retour</button>
                         </form>
-                        <span th:unless="${r.quantiteRefusee.signum() > 0}">—</span>
+                        <span th:if="${r.quantiteRefusee.signum() > 0 and r.bonRetourStatut != null and r.bonRetourStatut != 'REFUSE'}"
+                              th:text="${r.bonRetourStatut == 'A_VALIDER' ? 'Bon en attente de validation' : (r.bonRetourStatut == 'APPROUVE' ? 'Bon approuvé, retour à effectuer' : 'Retour effectué')}"></span>
+                        <span th:if="${r.quantiteRefusee.signum() == 0}">—</span>
                     </td>
                 </tr>
                 </tbody>

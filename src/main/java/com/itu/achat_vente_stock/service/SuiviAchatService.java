@@ -71,10 +71,45 @@ public class SuiviAchatService {
         return commandes.listerBonsRetour();
     }
 
+    public String verifierAccesBonsRetour(int utilisateurId) {
+        String role = utilisateurs.findById(utilisateurId)
+                .orElseThrow(() -> new SecurityException("Utilisateur introuvable."))
+                .getRole().getNom();
+        if (!"ACHETEUR".equals(role) && !ROLE_MAGASINIER.equals(role)) {
+            throw new SecurityException("Accès réservé au service Achats et au magasinier.");
+        }
+        return role;
+    }
+
+    @Transactional
+    public void deciderBonRetour(int utilisateurId, int bonRetourId, String decision, String motif) {
+        verifierRole(utilisateurId, "ACHETEUR");
+        if (!"APPROUVE".equals(decision) && !"REFUSE".equals(decision)) {
+            throw new IllegalArgumentException("Choisissez approuver ou refuser le bon de retour.");
+        }
+        motif = motif == null ? "" : motif.strip();
+        if (motif.length() > 1000 || ("REFUSE".equals(decision) && motif.isBlank())) {
+            throw new IllegalArgumentException("Le refus exige un motif de 1 à 1000 caractères.");
+        }
+        if (!commandes.deciderBonRetour(bonRetourId, utilisateurId, decision, motif)) {
+            throw new IllegalStateException("Ce bon de retour n’est plus en attente de validation.");
+        }
+    }
+
+    @Transactional
+    public void confirmerRetourEffectue(int utilisateurId, int bonRetourId) {
+        verifierRole(utilisateurId, ROLE_MAGASINIER);
+        if (!commandes.confirmerRetourEffectue(bonRetourId, utilisateurId)) {
+            throw new IllegalStateException("Seul un bon approuvé peut être confirmé comme retourné.");
+        }
+    }
+
+    @Transactional
     public String genererBonRetour(int utilisateurId, int receptionId) {
         verifierRole(utilisateurId, ROLE_MAGASINIER);
         return commandes.creerBonRetourDepuisReception(receptionId, utilisateurId)
-                .orElseThrow(() -> new IllegalStateException("Cette réception ne contient aucune quantité à retourner."));
+                .orElseThrow(() -> new IllegalStateException(
+                        "Un nouveau bon ne peut être généré que s’il n’en existe aucun ou si le dernier a été refusé."));
     }
 
     @Transactional

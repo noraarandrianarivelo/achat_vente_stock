@@ -33,7 +33,9 @@
                     <th scope="col">Motif</th>
                     <th scope="col">Magasinier</th>
                     <th scope="col">Date</th>
+                    <th scope="col">Décision Achats</th>
                     <th scope="col">Statut</th>
+                    <th scope="col">Action</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -47,7 +49,39 @@
                     <td th:text="${r.motif}"></td>
                     <td th:text="${r.magasinier}"></td>
                     <td th:text="${#temporals.format(r.dateRetour, 'dd/MM/yyyy HH:mm')}"></td>
-                    <td th:text="${r.statut == 'RESOLU' ? 'Résolu' : 'En attente'}"></td>
+                    <td>
+                        <span th:if="${r.validateurAchat != null}"
+                              th:text="${r.validateurAchat + (r.motifDecision == null or r.motifDecision.isBlank() ? '' : ' · ' + r.motifDecision)}"></span>
+                        <span th:unless="${r.validateurAchat != null}">—</span>
+                    </td>
+                    <td th:switch="${r.statut}">
+                        <th:block th:case="'A_VALIDER'">À valider par Achats</th:block>
+                        <th:block th:case="'REFUSE'">Refusé par Achats</th:block>
+                        <th:block th:case="'APPROUVE'">Approuvé, retour à effectuer</th:block>
+                        <th:block th:case="'RESOLU'">Retour effectué</th:block>
+                        <th:block th:case="*">Statut inconnu</th:block>
+                    </td>
+                    <td>
+                        <form th:if="${roleRetour == 'ACHETEUR' and r.statut == 'A_VALIDER'}"
+                              method="post" th:action="@{/suivi-achats/retours/{id}/decision(id=${r.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <label th:for="${'decision-' + r.id}">Décision</label>
+                            <select th:id="${'decision-' + r.id}" name="decision" required>
+                                <option value="">Choisir</option>
+                                <option value="APPROUVE">Approuver</option>
+                                <option value="REFUSE">Refuser</option>
+                            </select>
+                            <label th:for="${'motif-' + r.id}">Motif (obligatoire en cas de refus)</label>
+                            <input th:id="${'motif-' + r.id}" name="motif" maxlength="1000">
+                            <button type="submit">Enregistrer</button>
+                        </form>
+                        <form th:if="${roleRetour == 'MAGASINIER' and r.statut == 'APPROUVE'}"
+                              method="post" th:action="@{/suivi-achats/retours/{id}/confirmer(id=${r.id})}">
+                            <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                            <button type="submit">Confirmer le retour effectué</button>
+                        </form>
+                        <span th:if="${(roleRetour == 'ACHETEUR' and r.statut != 'A_VALIDER') or (roleRetour == 'MAGASINIER' and r.statut != 'APPROUVE')}">—</span>
+                    </td>
                 </tr>
                 </tbody>
             </table>

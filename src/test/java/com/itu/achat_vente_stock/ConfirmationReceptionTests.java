@@ -49,6 +49,10 @@ class ConfirmationReceptionTests {
         var roleFinance = new Role(7, PropositionService.ROLE_FINANCE);
         var directrice = new Utilisateur(5, "Nadia", "nadia@test.com", "test", departement, roleFinance);
         when(utilisateurs.findById(5)).thenReturn(Optional.of(directrice));
+        var roleAcheteur = new Role(8, "ACHETEUR");
+        var acheteur = new Utilisateur(6, "Marc", "marc@test.com", "test",
+                new Departement(4, "Achats"), roleAcheteur);
+        when(utilisateurs.findById(6)).thenReturn(Optional.of(acheteur));
     }
 
     @Test
@@ -126,6 +130,69 @@ class ConfirmationReceptionTests {
         verify(stock).crediter(10, new BigDecimal("8"));
         verify(commandes).creerBonRetourDepuisReception(eq(99), eq(4));
     }
+
+        @Test
+        void magasinierPeutGenererUnBonQuandAucunNExiste() {
+                when(commandes.creerBonRetourDepuisReception(99, 4)).thenReturn(Optional.of("BRT-99"));
+
+                org.junit.jupiter.api.Assertions.assertEquals("BRT-99", service.genererBonRetour(4, 99));
+        }
+
+        @Test
+        void magasinierPeutRegenererApresRefusDuPrecedent() {
+                when(commandes.creerBonRetourDepuisReception(99, 4)).thenReturn(Optional.of("BRT-99-42"));
+
+                org.junit.jupiter.api.Assertions.assertEquals("BRT-99-42", service.genererBonRetour(4, 99));
+        }
+
+        @Test
+        void magasinierNePeutPasRegenererUnBonNonRefuse() {
+                when(commandes.creerBonRetourDepuisReception(99, 4)).thenReturn(Optional.empty());
+
+                assertThrows(IllegalStateException.class, () -> service.genererBonRetour(4, 99));
+        }
+
+        @Test
+        void acheteurPeutApprouverUnBonDeRetourEnAttente() {
+                when(commandes.deciderBonRetour(99, 6, "APPROUVE", "")).thenReturn(true);
+
+                service.deciderBonRetour(6, 99, "APPROUVE", "");
+
+                verify(commandes).deciderBonRetour(99, 6, "APPROUVE", "");
+        }
+
+        @Test
+        void refusDuBonDeRetourExigeUnMotif() {
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.deciderBonRetour(6, 99, "REFUSE", "  "));
+        }
+
+        @Test
+        void magasinierNePeutPasApprouverUnBonDeRetour() {
+                assertThrows(SecurityException.class,
+                                () -> service.deciderBonRetour(4, 99, "APPROUVE", ""));
+        }
+
+        @Test
+        void magasinierConfirmeUnRetourApprouve() {
+                when(commandes.confirmerRetourEffectue(99, 4)).thenReturn(true);
+
+                service.confirmerRetourEffectue(4, 99);
+
+                verify(commandes).confirmerRetourEffectue(99, 4);
+        }
+
+        @Test
+        void retourNePeutEtreConfirmeAvantApprobationAcheteur() {
+                when(commandes.confirmerRetourEffectue(99, 4)).thenReturn(false);
+
+                assertThrows(IllegalStateException.class, () -> service.confirmerRetourEffectue(4, 99));
+        }
+
+        @Test
+        void acheteurNePeutPasConfirmerLeRetourPhysique() {
+                assertThrows(SecurityException.class, () -> service.confirmerRetourEffectue(6, 99));
+        }
 
     @Test
     void factureAvecPrixDifferentEstBloquee() {
