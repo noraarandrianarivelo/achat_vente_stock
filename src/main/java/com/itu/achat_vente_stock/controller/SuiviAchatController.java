@@ -143,9 +143,36 @@ public class SuiviAchatController {
 
     @GetMapping("/retours")
     public String retours(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
-        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("roleRetour", suivi.verifierAccesBonsRetour(utilisateurId));
         model.addAttribute("bonsRetour", suivi.bonsRetour());
         return "suivi-retours";
+    }
+
+    @PostMapping("/retours/{bonRetourId}/decision")
+    public String deciderBonRetour(@SessionAttribute("utilisateurId") int utilisateurId,
+                                   @org.springframework.web.bind.annotation.PathVariable int bonRetourId,
+                                   @RequestParam String decision, @RequestParam(defaultValue = "") String motif,
+                                   RedirectAttributes redirect) {
+        try {
+            suivi.deciderBonRetour(utilisateurId, bonRetourId, decision, motif);
+            redirect.addFlashAttribute("message", "Décision du service Achats enregistrée.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            redirect.addFlashAttribute("erreur", exception.getMessage());
+        }
+        return "redirect:/suivi-achats/retours";
+    }
+
+    @PostMapping("/retours/{bonRetourId}/confirmer")
+    public String confirmerRetourEffectue(@SessionAttribute("utilisateurId") int utilisateurId,
+                                          @org.springframework.web.bind.annotation.PathVariable int bonRetourId,
+                                          RedirectAttributes redirect) {
+        try {
+            suivi.confirmerRetourEffectue(utilisateurId, bonRetourId);
+            redirect.addFlashAttribute("message", "Retour fournisseur confirmé.");
+        } catch (IllegalStateException exception) {
+            redirect.addFlashAttribute("erreur", exception.getMessage());
+        }
+        return "redirect:/suivi-achats/retours";
     }
 
     @PostMapping("/retours/{receptionId}/generer")

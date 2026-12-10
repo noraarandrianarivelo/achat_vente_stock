@@ -6,6 +6,7 @@
     <p class="sidebar-description" th:switch="${session.role}">
         <th:block th:case="'DIRECTEUR_GENERAL'">Direction générale</th:block>
         <th:block th:case="'DIRECTEUR_FINANCIER'">Direction financière</th:block>
+        <th:block th:case="'ACHETEUR'">Service Achats</th:block>
         <th:block th:case="*">Magasin</th:block>
     </p>
     <nav class="navigation" aria-label="Gestion des achats">
@@ -27,7 +28,8 @@
     <a class="nav-link" th:classappend="${page == 'factures'} ? 'active'"
        th:if="${session.role == 'DIRECTEUR_FINANCIER'}" th:href="@{/suivi-achats/factures}">Factures fournisseurs</a>
     <a class="nav-link" th:classappend="${page == 'retours'} ? 'active'"
-       th:if="${session.role == 'MAGASINIER'}" th:href="@{/suivi-achats/retours}">Bons de retour</a>
+         th:if="${session.role == 'MAGASINIER' or session.role == 'ACHETEUR'}"
+         th:href="@{/suivi-achats/retours}">Bons de retour</a>
 </th:block>
 </body>
 </html>

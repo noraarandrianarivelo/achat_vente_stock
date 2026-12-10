@@ -78,7 +78,20 @@ public class CommandeRepository {
                             String receptionnaire, String observation, Integer articleRecuId,
                             int articleCommandeId, BigDecimal quantiteCommandee,
                             BigDecimal quantiteAccepteeCumulee, BigDecimal quantiteQuarantaine,
-                            BigDecimal quantiteSurplusAcceptee) {
+                            BigDecimal quantiteSurplusAcceptee, Integer bonRetourId,
+                            String bonRetourStatut) {
+        public Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
+                         BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
+                         String receptionnaire, String observation, Integer articleRecuId,
+                         int articleCommandeId, BigDecimal quantiteCommandee,
+                         BigDecimal quantiteAccepteeCumulee, BigDecimal quantiteQuarantaine,
+                         BigDecimal quantiteSurplusAcceptee) {
+            this(id, commande, produit, unite, dateReception, quantiteRecue, quantiteAcceptee,
+                    quantiteRefusee, receptionnaire, observation, articleRecuId, articleCommandeId,
+                    quantiteCommandee, quantiteAccepteeCumulee, quantiteQuarantaine,
+                    quantiteSurplusAcceptee, null, null);
+        }
+
         public Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
                          BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
                          String receptionnaire, String observation, Integer articleRecuId,
@@ -119,7 +132,10 @@ public class CommandeRepository {
 
     public record BonRetour(int id, String numero, int receptionId, String commande, String fournisseur,
                             String produit, String unite, BigDecimal quantite, String motif,
-                            LocalDateTime dateRetour, String magasinier, String statut) {
+                            LocalDateTime dateRetour, String magasinier, String statut,
+                            Integer validateurAchatId, String validateurAchat,
+                            LocalDateTime dateValidationAchat, String motifDecision,
+                            LocalDateTime dateRetourEffectif, String confirmePar) {
     }
 
     public String creer(int propositionId, int createurId) {
@@ -207,23 +223,31 @@ public class CommandeRepository {
                            FROM receptions r2
                            WHERE r2.commande_id = c.id AND r2.produit_id = b.produit_id
                        ), 0) AS quantite_acceptee_cumulee,
-                       r.quantite_quarantaine, r.quantite_surplus_acceptee
+                      r.quantite_quarantaine, r.quantite_surplus_acceptee,
+                      br.id AS bon_retour_id, br.statut AS bon_retour_statut
                 FROM receptions r
                 JOIN bons_commande c ON c.id = r.commande_id
                 JOIN propositions_achat pa ON pa.id = c.proposition_id
                 JOIN besoins b ON b.id = pa.besoin_id
                 LEFT JOIN produits pr ON pr.id = r.produit_id
                 JOIN utilisateurs u ON u.id = r.receptionnaire_id
+                LEFT JOIN LATERAL (
+                    SELECT id, statut FROM bons_retour
+                    WHERE reception_id = r.id
+                    ORDER BY id DESC LIMIT 1
+                ) br ON TRUE
                 ORDER BY r.date_reception DESC, r.id DESC
                 """).query(Reception.class).list();
     }
 
     public List<BonRetour> listerBonsRetour() {
         return jdbc.sql("""
-                SELECT br.id, br.numero, br.reception_id, c.numero AS commande,
+                  SELECT br.id, br.numero, br.reception_id, c.numero AS commande,
                        f.nom AS fournisseur,
                        COALESCE(pr.nom, r.article_hors_catalogue) AS produit,
-                       pr.unite, br.quantite, br.motif, br.date_retour, u.nom AS magasinier, br.statut
+                      pr.unite, br.quantite, br.motif, br.date_retour, u.nom AS magasinier, br.statut,
+                      br.validateur_achat_id, ua.nom AS validateur_achat, br.date_validation_achat,
+                      br.motif_decision, br.date_retour_effectif, ur.nom AS confirme_par
                 FROM bons_retour br
                 JOIN receptions r ON r.id = br.reception_id
                 JOIN bons_commande c ON c.id = r.commande_id
@@ -232,21 +256,63 @@ public class CommandeRepository {
                 JOIN fournisseurs f ON f.id = o.fournisseur_id
                 LEFT JOIN produits pr ON pr.id = r.produit_id
                 JOIN utilisateurs u ON u.id = br.utilisateur_id
+                LEFT JOIN utilisateurs ua ON ua.id = br.validateur_achat_id
+                LEFT JOIN utilisateurs ur ON ur.id = br.retourne_par_id
                 ORDER BY br.date_retour DESC, br.id DESC
                 """).query(BonRetour.class).list();
     }
 
+    public boolean deciderBonRetour(int bonRetourId, int acheteurId, String statut, String motif) {
+        return jdbc.sql("""
+                UPDATE bons_retour
+                SET statut = :statut, validateur_achat_id = :acheteur,
+                    date_validation_achat = CURRENT_TIMESTAMP, motif_decision = :motif
+                WHERE id = :id AND statut = 'A_VALIDER'
+                """).param("statut", statut).param("acheteur", acheteurId)
+                .param("motif", motif).param("id", bonRetourId).update() == 1;
+    }
+
+    public boolean confirmerRetourEffectue(int bonRetourId, int magasinierId) {
+        return jdbc.sql("""
+                UPDATE bons_retour
+                SET statut = 'RESOLU', date_retour_effectif = CURRENT_TIMESTAMP,
+                    retourne_par_id = :magasinier
+                WHERE id = :id AND statut = 'APPROUVE'
+                """).param("magasinier", magasinierId).param("id", bonRetourId).update() == 1;
+    }
+
     public Optional<String> creerBonRetourDepuisReception(int receptionId, int utilisateurId) {
-        jdbc.sql("""
+        jdbc.sql("SELECT id FROM receptions WHERE id = :reception FOR UPDATE")
+            .param("reception", receptionId).query(Integer.class).optional()
+            .orElseThrow(() -> new NoSuchElementException("Bon de réception introuvable."));
+
+        var statutPrecedent = jdbc.sql("""
+            SELECT statut FROM bons_retour
+            WHERE reception_id = :reception
+            ORDER BY id DESC LIMIT 1
+            """).param("reception", receptionId).query(String.class).optional();
+        if (statutPrecedent.isPresent() && !"REFUSE".equals(statutPrecedent.get())) {
+            return Optional.empty();
+        }
+
+        var bonRetourId = jdbc.sql("""
                 INSERT INTO bons_retour (reception_id, numero, quantite, motif, utilisateur_id)
-                SELECT r.id, 'BRT-' || r.id, r.quantite_refusee, r.observation, :utilisateur
+            SELECT r.id, 'TEMP-' || r.id || '-' || md5(random()::text || clock_timestamp()::text),
+                   r.quantite_refusee, r.observation, :utilisateur
                 FROM receptions r
                 WHERE r.id = :reception AND r.quantite_refusee > 0
-                ON CONFLICT (reception_id) DO NOTHING
-                """).param("reception", receptionId).param("utilisateur", utilisateurId).update();
+            RETURNING id
+            """).param("reception", receptionId).param("utilisateur", utilisateurId)
+            .query(Integer.class).optional();
+        if (bonRetourId.isEmpty()) {
+            return Optional.empty();
+        }
 
-        return jdbc.sql("SELECT numero FROM bons_retour WHERE reception_id = :reception")
-                .param("reception", receptionId).query(String.class).optional();
+        int id = bonRetourId.get();
+        String numero = statutPrecedent.isEmpty() ? "BRT-" + receptionId : "BRT-" + receptionId + "-" + id;
+        jdbc.sql("UPDATE bons_retour SET numero = :numero WHERE id = :id")
+            .param("numero", numero).param("id", id).update();
+        return Optional.of(numero);
     }
 
     public Optional<Integer> receptionPourJeton(UUID jeton) {
