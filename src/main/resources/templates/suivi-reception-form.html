@@ -43,6 +43,8 @@
                     <label for="observation">Observation</label>
                     <textarea id="observation" name="observation" rows="3" maxlength="1000" th:text="${observation}"></textarea>
                 </div>
+                <p>Si la commande est reçue intégralement avec le bon article et toutes les quantités conservées,
+                    une facture est créée et son PDF est téléchargé automatiquement.</p>
                 <button type="submit">Enregistrer la réception</button>
             </form>
         </section>

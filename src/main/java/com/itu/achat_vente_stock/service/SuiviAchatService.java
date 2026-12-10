@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Sort;
@@ -78,13 +79,13 @@ public class SuiviAchatService {
     }
 
     @Transactional
-    public void enregistrerReception(int utilisateurId, int commandeId, int produitId, String libelle,
+    public Optional<Integer> enregistrerReception(int utilisateurId, int commandeId, int produitId, String libelle,
                                      BigDecimal recue, BigDecimal acceptee, BigDecimal quarantaine,
                                      String observation, UUID jeton) {
         verifierRole(utilisateurId, ROLE_MAGASINIER);
         var commande = commandes.verrouillerCommande(commandeId);
         if (commandes.receptionDejaSaisie(jeton)) {
-            return;
+            return commandes.factureAutomatiquePourCommande(commandeId);
         }
         String articleHorsCatalogue = verifierArticle(produitId, libelle);
         verifierNombre(recue, 9, 3, false, "Quantité reçue");
@@ -139,7 +140,32 @@ public class SuiviAchatService {
 
         commande = commandes.commande(commandeId);
         commandes.marquerReception(commande);
+        Optional<Integer> factureId = Optional.empty();
+        if (commandes.receptionConformePourFacturation(commandeId)
+                && commandes.facturesPourRapprochement(commandeId).isEmpty()) {
+            var bon = commandes.bonCommande(commandeId);
+            String numero = "FAC-" + commandeId;
+            LocalDate date = LocalDate.now();
+            byte[] pdf = FacturePdf.generer(bon, numero, date);
+            factureId = Optional.of(commandes.creerFactureAutomatique(bon, commande.produitId(), utilisateurId,
+                    numero, date, pdf));
+        }
         rapprocherFactures(commande);
+        return factureId;
+    }
+
+    public List<CommandeRepository.FactureAutomatique> facturesAutomatiques() {
+        return commandes.facturesAutomatiques();
+    }
+
+    public byte[] facturePdf(int utilisateurId, int factureId) {
+        var utilisateur = utilisateurs.findById(utilisateurId)
+                .orElseThrow(() -> new SecurityException("Utilisateur introuvable."));
+        String role = utilisateur.getRole().getNom();
+        if (!ROLE_MAGASINIER.equals(role) && !PropositionService.ROLE_FINANCE.equals(role)) {
+            throw new SecurityException("Votre rôle ne permet pas de télécharger cette facture.");
+        }
+        return commandes.facturePdf(factureId);
     }
 
     @Transactional

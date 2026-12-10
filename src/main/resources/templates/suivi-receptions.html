@@ -16,6 +16,15 @@
             <a class="lien-action" th:href="@{/suivi-achats/receptions/nouveau}">Créer un bon de réception</a>
         </header>
         <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <section th:unless="${#lists.isEmpty(facturesAutomatiques)}" aria-label="Factures générées">
+            <h2 class="titre-section">Factures générées</h2>
+            <ul>
+                <li th:each="f : ${facturesAutomatiques}">
+                    <a th:href="@{/suivi-achats/factures/{id}/pdf(id=${f.id})}"
+                       th:text="${'Télécharger ' + f.numero + ' — ' + f.commande + ' (PDF)'}"></a>
+                </li>
+            </ul>
+        </section>
         <h2 class="titre-section">Commandes à réceptionner</h2>
         <p th:if="${#lists.isEmpty(commandesEnAttente)}">Aucune commande avec un reste à livrer.</p>
         <div class="table-besoins" th:unless="${#lists.isEmpty(commandesEnAttente)}"

@@ -16,6 +16,12 @@
             <a class="lien-action" th:href="@{/suivi-achats/factures/nouveau}">Saisir une facture</a>
         </header>
         <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <ul th:unless="${#lists.isEmpty(facturesAutomatiques)}" aria-label="PDF des factures générées">
+            <li th:each="f : ${facturesAutomatiques}">
+                <a th:href="@{/suivi-achats/factures/{id}/pdf(id=${f.id})}"
+                   th:text="${'Télécharger ' + f.numero + ' — ' + f.commande + ' (PDF)'}"></a>
+            </li>
+        </ul>
         <p th:if="${#lists.isEmpty(factures)}">Aucune facture enregistrée.</p>
         <div class="table-besoins" th:unless="${#lists.isEmpty(factures)}"
              role="region" aria-label="Factures fournisseurs" tabindex="0">

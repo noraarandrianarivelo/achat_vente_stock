@@ -33,6 +33,18 @@ public class CommandeRepository {
             ) r ON TRUE
             """;
 
+    private static final String BONS_COMMANDE = """
+                SELECT c.id, c.numero, c.date_commande, f.nom AS fournisseur, pr.nom AS produit, pr.unite,
+                       p.quantite, p.prix_unitaire, p.montant_total, p.delai_livraison_jours, c.statut
+                FROM bons_commande c
+                JOIN propositions_achat p ON p.id = c.proposition_id
+                JOIN besoins b ON b.id = p.besoin_id
+                JOIN produits pr ON pr.id = b.produit_id
+                JOIN offres_fournisseurs o ON o.id = p.offre_id
+                JOIN fournisseurs f ON f.id = o.fournisseur_id
+                WHERE p.statut = 'APPROUVEE' AND p.validateur_direction_id IS NOT NULL
+            """;
+
     private static final String FACTURES = """
             SELECT f.id, f.numero, c.numero AS commande, COALESCE(pr.nom, f.article_hors_catalogue) AS produit, f.produit_id,
                    f.quantite_facturee, f.montant, f.date_facture, f.statut_paiement, f.quantite_autorisee,
@@ -156,18 +168,69 @@ public class CommandeRepository {
     }
 
     public List<BonCommande> listerBonsCommande() {
+        return jdbc.sql(BONS_COMMANDE + " ORDER BY c.date_commande DESC, c.id DESC").query(BonCommande.class).list();
+    }
+
+    public BonCommande bonCommande(int id) {
+        return jdbc.sql(BONS_COMMANDE + " AND c.id = :id").param("id", id).query(BonCommande.class).optional()
+                .orElseThrow(() -> new NoSuchElementException("Bon de commande approuvé introuvable."));
+    }
+
+    public boolean receptionConformePourFacturation(int commandeId) {
         return jdbc.sql("""
-                SELECT c.id, c.numero, c.date_commande, f.nom AS fournisseur, pr.nom AS produit, pr.unite,
-                       p.quantite, p.prix_unitaire, p.montant_total, p.delai_livraison_jours, c.statut
+                SELECT COALESCE(SUM(r.quantite_recue), 0) = p.quantite
+                       AND COALESCE(BOOL_AND(r.produit_id IS NOT DISTINCT FROM b.produit_id
+                           AND r.quantite_recue = r.quantite_acceptee
+                           AND r.quantite_refusee = 0 AND r.quantite_quarantaine = 0
+                           AND r.quantite_surplus_acceptee = 0), FALSE)
                 FROM bons_commande c
                 JOIN propositions_achat p ON p.id = c.proposition_id
                 JOIN besoins b ON b.id = p.besoin_id
-                JOIN produits pr ON pr.id = b.produit_id
-                JOIN offres_fournisseurs o ON o.id = p.offre_id
-                JOIN fournisseurs f ON f.id = o.fournisseur_id
-                WHERE p.statut = 'APPROUVEE' AND p.validateur_direction_id IS NOT NULL
-                ORDER BY c.date_commande DESC, c.id DESC
-                """).query(BonCommande.class).list();
+                LEFT JOIN receptions r ON r.commande_id = c.id
+                WHERE c.id = :id AND p.statut = 'APPROUVEE'
+                GROUP BY p.quantite
+                """).param("id", commandeId).query(Boolean.class).optional().orElse(false);
+    }
+
+    public Optional<Integer> factureAutomatiquePourCommande(int commandeId) {
+        return jdbc.sql("SELECT id FROM factures WHERE commande_id = :id AND pdf IS NOT NULL")
+                .param("id", commandeId).query(Integer.class).optional();
+    }
+
+    public record FactureAutomatique(int id, String numero, String commande) {
+    }
+
+    public List<FactureAutomatique> facturesAutomatiques() {
+        return jdbc.sql("""
+                SELECT id, numero, details_commande ->> 'numero' AS commande
+                FROM factures WHERE pdf IS NOT NULL ORDER BY id DESC
+                """).query(FactureAutomatique.class).list();
+    }
+
+    public byte[] facturePdf(int id) {
+        return jdbc.sql("SELECT pdf FROM factures WHERE id = :id AND pdf IS NOT NULL")
+                .param("id", id).query(byte[].class).optional()
+                .orElseThrow(() -> new NoSuchElementException("PDF de facture introuvable."));
+    }
+
+    public int creerFactureAutomatique(BonCommande bon, int produitId, int utilisateurId,
+                                       String numero, LocalDate date, byte[] pdf) {
+        return jdbc.sql("""
+                INSERT INTO factures (commande_id, produit_id, utilisateur_id, numero, date_facture,
+                                      quantite_facturee, montant, details_commande, pdf)
+                VALUES (:commande, :produit, :utilisateur, :numero, :date, :quantite, :montant,
+                        jsonb_build_object('numero', CAST(:bonNumero AS text),
+                            'date_commande', CAST(:dateCommande AS timestamp),
+                            'fournisseur', CAST(:fournisseur AS text), 'produit', CAST(:libelle AS text),
+                            'unite', CAST(:unite AS text), 'quantite', CAST(:quantite AS numeric),
+                            'prix_unitaire', CAST(:prix AS numeric), 'montant_total', CAST(:montant AS numeric)), :pdf)
+                RETURNING id
+                """).param("commande", bon.id()).param("produit", produitId).param("utilisateur", utilisateurId)
+                .param("numero", numero).param("date", date).param("quantite", bon.quantite())
+                .param("montant", bon.montantTotal()).param("bonNumero", bon.numero())
+                .param("dateCommande", bon.dateCommande()).param("fournisseur", bon.fournisseur())
+                .param("libelle", bon.produit()).param("unite", bon.unite()).param("prix", bon.prixUnitaire())
+                .param("pdf", pdf).query(Integer.class).single();
     }
 
     public Commande commande(int id) {

@@ -2,14 +2,20 @@ package com.itu.achat_vente_stock;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +25,7 @@ import com.itu.achat_vente_stock.entities.Role;
 import com.itu.achat_vente_stock.entities.Utilisateur;
 import com.itu.achat_vente_stock.repository.CommandeRepository;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
+import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
 import com.itu.achat_vente_stock.repository.ProduitRepository;
 import com.itu.achat_vente_stock.repository.StockRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
@@ -63,6 +70,7 @@ class ConfirmationReceptionTests {
                 BigDecimal.ZERO, "Réception partielle", UUID.randomUUID());
 
         verify(stock).crediter(10, new BigDecimal("5"));
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
         verify(commandes).enregistrerReception(eq(1), eq(10), eq(null), eq(4),
                 eq(new BigDecimal("5")), eq(new BigDecimal("5")), eq(BigDecimal.ZERO),
                 eq(BigDecimal.ZERO), eq("Réception partielle"), org.mockito.ArgumentMatchers.any());
@@ -80,6 +88,7 @@ class ConfirmationReceptionTests {
                 BigDecimal.ZERO, "Surplus exceptionnel accepté", UUID.randomUUID());
 
         verify(stock).crediter(10, new BigDecimal("15"));
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
         verify(commandes).enregistrerReception(eq(1), eq(10), eq(null), eq(4),
                 eq(new BigDecimal("20")), eq(new BigDecimal("15")), eq(BigDecimal.ZERO),
                 eq(new BigDecimal("5")), eq("Surplus exceptionnel accepté"), org.mockito.ArgumentMatchers.any());
@@ -97,6 +106,7 @@ class ConfirmationReceptionTests {
                 new BigDecimal("4"), "Produit différent conservé temporairement", UUID.randomUUID());
 
         verify(stock).mettreEnQuarantaine(10, new BigDecimal("4"));
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
     }
 
     @Test
@@ -125,6 +135,75 @@ class ConfirmationReceptionTests {
 
         verify(stock).crediter(10, new BigDecimal("8"));
         verify(commandes).creerBonRetourDepuisReception(eq(99), eq(4));
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void receptionConformeCreeUneFactureAvecPdfEtDetailsDeCommande() {
+        var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
+                new BigDecimal("10"), BigDecimal.ZERO, false);
+        var bon = new BonCommande(1, "BC-1", LocalDateTime.of(2026, 12, 9, 10, 0),
+                "Fournisseur A", "Souris", "piece", new BigDecimal("10"), new BigDecimal("12000.00"),
+                new BigDecimal("120000.00"), 7, "RECEPTION_COMPLETE");
+        when(commandes.verrouillerCommande(1)).thenReturn(commande);
+        when(commandes.commande(1)).thenReturn(commande);
+        when(commandes.receptionConformePourFacturation(1)).thenReturn(true);
+        when(commandes.bonCommande(1)).thenReturn(bon);
+        when(commandes.creerFactureAutomatique(eq(bon), eq(10), eq(4), eq("FAC-1"), any(), any()))
+                .thenReturn(42);
+
+        var resultat = service.enregistrerReception(4, 1, 10, null, new BigDecimal("10"), null,
+                BigDecimal.ZERO, "", UUID.randomUUID());
+
+        assertEquals(Optional.of(42), resultat);
+        var pdf = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        verify(commandes).creerFactureAutomatique(eq(bon), eq(10), eq(4), eq("FAC-1"), any(), pdf.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(new String(pdf.getValue(), java.nio.charset.StandardCharsets.ISO_8859_1)
+                .startsWith("%PDF-1.4"));
+    }
+
+    @Test
+    void receptionConformeAvecFactureExistanteNeCreePasDeDoublon() {
+        var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
+                new BigDecimal("10"), BigDecimal.ZERO, false);
+        when(commandes.verrouillerCommande(1)).thenReturn(commande);
+        when(commandes.commande(1)).thenReturn(commande);
+        when(commandes.receptionConformePourFacturation(1)).thenReturn(true);
+        var facture = new CommandeRepository.Facture(7, "EXISTANTE", "BC-1", "Souris", 10,
+                new BigDecimal("10"), new BigDecimal("120000.00"), LocalDate.now(),
+                CommandeRepository.StatutPaiement.HISTORIQUE, BigDecimal.ZERO, BigDecimal.ZERO,
+                null, BigDecimal.ZERO, new BigDecimal("12000.00"), BigDecimal.ZERO);
+        when(commandes.facturesPourRapprochement(1)).thenReturn(List.of(facture));
+
+        assertEquals(Optional.empty(), service.enregistrerReception(4, 1, 10, null,
+                new BigDecimal("10"), null, BigDecimal.ZERO, "", UUID.randomUUID()));
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void renvoiDuFormulaireRetourneLePdfSansRepeterLaReception() {
+        var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
+                new BigDecimal("10"), new BigDecimal("10"), true);
+        when(commandes.verrouillerCommande(1)).thenReturn(commande);
+        when(commandes.receptionDejaSaisie(any())).thenReturn(true);
+        when(commandes.factureAutomatiquePourCommande(1)).thenReturn(Optional.of(42));
+
+        assertEquals(Optional.of(42), service.enregistrerReception(4, 1, 10, null,
+                new BigDecimal("10"), null, BigDecimal.ZERO, "", UUID.randomUUID()));
+        org.mockito.Mockito.verifyNoInteractions(stock);
+        verify(commandes, never()).creerFactureAutomatique(any(), anyInt(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void pdfAccessibleAuMagasinierEtALaFinanceMaisPasAuxAutresRoles() {
+        byte[] pdf = "%PDF-test".getBytes();
+        when(commandes.facturePdf(42)).thenReturn(pdf);
+        assertArrayEquals(pdf, service.facturePdf(4, 42));
+        assertArrayEquals(pdf, service.facturePdf(5, 42));
+        var employe = new Utilisateur(6, "Jean", "jean@test.com", "test", new Departement(1, "IT"),
+                new Role(1, "EMPLOYE"));
+        when(utilisateurs.findById(6)).thenReturn(Optional.of(employe));
+        assertThrows(SecurityException.class, () -> service.facturePdf(6, 42));
     }
 
     @Test

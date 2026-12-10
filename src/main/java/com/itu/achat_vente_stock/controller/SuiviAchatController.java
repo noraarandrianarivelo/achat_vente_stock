@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -52,6 +54,7 @@ public class SuiviAchatController {
     public String receptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
         suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
         model.addAttribute("receptions", suivi.receptions());
+        model.addAttribute("facturesAutomatiques", suivi.facturesAutomatiques());
         model.addAttribute("commandesEnAttente", suivi.commandesAvecResteALivrer());
         return "suivi-receptions";
     }
@@ -82,8 +85,11 @@ public class SuiviAchatController {
                                         @RequestParam(defaultValue = "") String observation, @RequestParam UUID jetonSaisie,
                                         Model model, RedirectAttributes redirect) {
         try {
-            suivi.enregistrerReception(utilisateurId, commandeId, produitId, articleHorsCatalogue,
+            var factureId = suivi.enregistrerReception(utilisateurId, commandeId, produitId, articleHorsCatalogue,
                     quantiteRecue, quantiteAcceptee, quantiteQuarantaine, observation, jetonSaisie);
+            if (factureId.isPresent()) {
+                return "redirect:/suivi-achats/factures/" + factureId.get() + "/pdf";
+            }
         } catch (IllegalArgumentException | IllegalStateException exception) {
             renseignerFormulaire(model, commandeId);
             model.addAttribute("erreur", exception.getMessage());
@@ -104,7 +110,17 @@ public class SuiviAchatController {
     public String factures(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
         suivi.verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
         model.addAttribute("factures", suivi.factures());
+        model.addAttribute("facturesAutomatiques", suivi.facturesAutomatiques());
         return "suivi-factures";
+    }
+
+    @GetMapping("/factures/{factureId}/pdf")
+    public ResponseEntity<byte[]> facturePdf(@SessionAttribute("utilisateurId") int utilisateurId,
+                                             @PathVariable int factureId) {
+        byte[] pdf = suivi.facturePdf(utilisateurId, factureId);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", "attachment; filename=\"facture-" + factureId + ".pdf\"")
+                .body(pdf);
     }
 
     @GetMapping("/factures/nouveau")

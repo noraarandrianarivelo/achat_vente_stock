@@ -3,16 +3,23 @@ package com.itu.achat_vente_stock;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +37,30 @@ class CommandeControllerTests {
 
     @MockitoBean
     private SuiviAchatService suivi;
+
+    @Test
+    void receptionFactureeRedirigeVersLeTelechargementDuPdf() throws Exception {
+        when(suivi.enregistrerReception(eq(4), eq(1), eq(10), eq(""), eq(new BigDecimal("10")),
+                eq(null), eq(BigDecimal.ZERO), eq(""), any())).thenReturn(Optional.of(42));
+
+        mvc.perform(post("/suivi-achats/receptions").sessionAttr("utilisateurId", 4)
+                        .sessionAttr("jetonAchat", "csrf-test").param("jeton", "csrf-test")
+                        .param("commandeId", "1").param("produitId", "10").param("quantiteRecue", "10")
+                        .param("jetonSaisie", UUID.randomUUID().toString()))
+                .andExpect(redirectedUrl("/suivi-achats/factures/42/pdf"));
+    }
+
+    @Test
+    void pdfServiEnPieceJointeEtSansConnexionRedirigeVersLogin() throws Exception {
+        byte[] pdf = "%PDF-test".getBytes();
+        when(suivi.facturePdf(4, 42)).thenReturn(pdf);
+        mvc.perform(get("/suivi-achats/factures/42/pdf").sessionAttr("utilisateurId", 4))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"facture-42.pdf\""))
+                .andExpect(content().bytes(pdf));
+        mvc.perform(get("/suivi-achats/factures/42/pdf")).andExpect(redirectedUrl("/login"));
+    }
 
     @Test
     void afficheLesBonsDeCommandeApprouvesAuMagasinier() throws Exception {
