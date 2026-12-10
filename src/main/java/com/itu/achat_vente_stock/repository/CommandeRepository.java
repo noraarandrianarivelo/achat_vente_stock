@@ -1,6 +1,7 @@
 package com.itu.achat_vente_stock.repository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,10 +37,18 @@ public class CommandeRepository {
             SELECT f.id, f.numero, c.numero AS commande, COALESCE(pr.nom, f.article_hors_catalogue) AS produit, f.produit_id,
                    f.quantite_facturee, f.montant, f.date_facture, f.statut_paiement, f.quantite_autorisee,
                    f.montant_autorise, f.motif_blocage,
-                   GREATEST(c.quantite - c.quantite_acceptee, 0) AS reste_a_livrer
+                   GREATEST(c.quantite - c.quantite_acceptee, 0) AS reste_a_livrer,
+                   pa.prix_unitaire AS prix_unitaire_commande,
+                   COALESCE(ret.quantite_retournee, 0) AS quantite_retournee
             FROM factures f
             JOIN (%s) c ON c.id = f.commande_id
             LEFT JOIN produits pr ON pr.id = f.produit_id
+            JOIN bons_commande bc ON bc.id = f.commande_id
+            JOIN propositions_achat pa ON pa.id = bc.proposition_id
+            LEFT JOIN LATERAL (
+                SELECT SUM(r.quantite_refusee) AS quantite_retournee
+                FROM receptions r WHERE r.commande_id = c.id
+            ) ret ON TRUE
             """.formatted(COMMANDES);
 
     private final JdbcClient jdbc;
@@ -55,9 +64,40 @@ public class CommandeRepository {
         }
     }
 
+    public record BonCommande(int id, String numero, LocalDateTime dateCommande, String fournisseur, String produit,
+                              String unite, BigDecimal quantite, BigDecimal prixUnitaire, BigDecimal montantTotal,
+                              int delaiLivraisonJours, String statut) {
+    }
+
+    public enum EtatReception {
+        CONFORME, PARTIELLE, NON_CONFORME
+    }
+
     public record Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
                             BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
-                            String receptionnaire, String observation) {
+                            String receptionnaire, String observation, Integer articleRecuId,
+                            int articleCommandeId, BigDecimal quantiteCommandee,
+                            BigDecimal quantiteAccepteeCumulee, BigDecimal quantiteQuarantaine,
+                            BigDecimal quantiteSurplusAcceptee) {
+        public Reception(int id, String commande, String produit, String unite, LocalDateTime dateReception,
+                         BigDecimal quantiteRecue, BigDecimal quantiteAcceptee, BigDecimal quantiteRefusee,
+                         String receptionnaire, String observation, Integer articleRecuId,
+                         int articleCommandeId, BigDecimal quantiteCommandee,
+                         BigDecimal quantiteAccepteeCumulee) {
+            this(id, commande, produit, unite, dateReception, quantiteRecue, quantiteAcceptee,
+                    quantiteRefusee, receptionnaire, observation, articleRecuId, articleCommandeId,
+                    quantiteCommandee, quantiteAccepteeCumulee, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+
+        public EtatReception etat() {
+            if (articleRecuId == null || articleRecuId != articleCommandeId
+                    || quantiteRefusee.signum() > 0 || quantiteQuarantaine.signum() > 0
+                    || quantiteAcceptee.compareTo(quantiteRecue) < 0) {
+                return EtatReception.NON_CONFORME;
+            }
+            return quantiteAccepteeCumulee.compareTo(quantiteCommandee) < 0
+                    ? EtatReception.PARTIELLE : EtatReception.CONFORME;
+        }
     }
 
     public enum StatutPaiement {
@@ -67,7 +107,19 @@ public class CommandeRepository {
     public record Facture(int id, String numero, String commande, String produit,
                           Integer produitId, BigDecimal quantiteFacturee, BigDecimal montant, LocalDate dateFacture,
                           StatutPaiement statutPaiement, BigDecimal quantiteAutorisee, BigDecimal montantAutorise,
-                          String motifBlocage, BigDecimal resteALivrer) {
+                          String motifBlocage, BigDecimal resteALivrer, BigDecimal prixUnitaireCommande,
+                          BigDecimal quantiteRetournee) {
+        public BigDecimal prixUnitaireFacture() {
+            if (quantiteFacturee == null || quantiteFacturee.signum() == 0) {
+                return BigDecimal.ZERO;
+            }
+            return montant.divide(quantiteFacturee, 2, RoundingMode.HALF_UP);
+        }
+    }
+
+    public record BonRetour(int id, String numero, int receptionId, String commande, String fournisseur,
+                            String produit, String unite, BigDecimal quantite, String motif,
+                            LocalDateTime dateRetour, String magasinier, String statut) {
     }
 
     public String creer(int propositionId, int createurId) {
@@ -86,7 +138,36 @@ public class CommandeRepository {
     }
 
     public List<Commande> listerCommandes() {
-        return jdbc.sql(COMMANDES + " ORDER BY c.date_commande DESC, c.id DESC").query(Commande.class).list();
+        return jdbc.sql(COMMANDES + """
+                WHERE p.statut = 'APPROUVEE'
+                  AND c.statut IN ('EN_ATTENTE_RECEPTION', 'RECEPTION_PARTIELLE')
+                  AND p.quantite > COALESCE(r.quantite_acceptee, 0)
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(Commande.class).list();
+    }
+
+    public List<Commande> listerCommandesPourFacture() {
+        return jdbc.sql(COMMANDES + """
+                WHERE p.statut = 'APPROUVEE'
+                  AND c.statut IN ('EN_ATTENTE_RECEPTION', 'RECEPTION_PARTIELLE',
+                                   'RECEPTION_COMPLETE', 'PAYEE')
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(Commande.class).list();
+    }
+
+    public List<BonCommande> listerBonsCommande() {
+        return jdbc.sql("""
+                SELECT c.id, c.numero, c.date_commande, f.nom AS fournisseur, pr.nom AS produit, pr.unite,
+                       p.quantite, p.prix_unitaire, p.montant_total, p.delai_livraison_jours, c.statut
+                FROM bons_commande c
+                JOIN propositions_achat p ON p.id = c.proposition_id
+                JOIN besoins b ON b.id = p.besoin_id
+                JOIN produits pr ON pr.id = b.produit_id
+                JOIN offres_fournisseurs o ON o.id = p.offre_id
+                JOIN fournisseurs f ON f.id = o.fournisseur_id
+                WHERE p.statut = 'APPROUVEE' AND p.validateur_direction_id IS NOT NULL
+                ORDER BY c.date_commande DESC, c.id DESC
+                """).query(BonCommande.class).list();
     }
 
     public Commande commande(int id) {
@@ -116,16 +197,61 @@ public class CommandeRepository {
 
     public List<Reception> listerReceptions() {
         return jdbc.sql("""
-                SELECT r.id, c.numero AS commande, COALESCE(p.nom, r.article_hors_catalogue) AS produit,
-                       p.unite, r.date_reception,
+                SELECT r.id, c.numero AS commande, COALESCE(pr.nom, r.article_hors_catalogue) AS produit,
+                       pr.unite, r.date_reception,
                        r.quantite_recue, r.quantite_acceptee, r.quantite_refusee, u.nom AS receptionnaire,
-                       r.observation
+                       r.observation, r.produit_id AS article_recu_id, b.produit_id AS article_commande_id,
+                       pa.quantite AS quantite_commandee,
+                       COALESCE((
+                           SELECT SUM(r2.quantite_acceptee)
+                           FROM receptions r2
+                           WHERE r2.commande_id = c.id AND r2.produit_id = b.produit_id
+                       ), 0) AS quantite_acceptee_cumulee,
+                       r.quantite_quarantaine, r.quantite_surplus_acceptee
                 FROM receptions r
                 JOIN bons_commande c ON c.id = r.commande_id
-                LEFT JOIN produits p ON p.id = r.produit_id
+                JOIN propositions_achat pa ON pa.id = c.proposition_id
+                JOIN besoins b ON b.id = pa.besoin_id
+                LEFT JOIN produits pr ON pr.id = r.produit_id
                 JOIN utilisateurs u ON u.id = r.receptionnaire_id
                 ORDER BY r.date_reception DESC, r.id DESC
                 """).query(Reception.class).list();
+    }
+
+    public List<BonRetour> listerBonsRetour() {
+        return jdbc.sql("""
+                SELECT br.id, br.numero, br.reception_id, c.numero AS commande,
+                       f.nom AS fournisseur,
+                       COALESCE(pr.nom, r.article_hors_catalogue) AS produit,
+                       pr.unite, br.quantite, br.motif, br.date_retour, u.nom AS magasinier, br.statut
+                FROM bons_retour br
+                JOIN receptions r ON r.id = br.reception_id
+                JOIN bons_commande c ON c.id = r.commande_id
+                JOIN propositions_achat pa ON pa.id = c.proposition_id
+                JOIN offres_fournisseurs o ON o.id = pa.offre_id
+                JOIN fournisseurs f ON f.id = o.fournisseur_id
+                LEFT JOIN produits pr ON pr.id = r.produit_id
+                JOIN utilisateurs u ON u.id = br.utilisateur_id
+                ORDER BY br.date_retour DESC, br.id DESC
+                """).query(BonRetour.class).list();
+    }
+
+    public Optional<String> creerBonRetourDepuisReception(int receptionId, int utilisateurId) {
+        jdbc.sql("""
+                INSERT INTO bons_retour (reception_id, numero, quantite, motif, utilisateur_id)
+                SELECT r.id, 'BRT-' || r.id, r.quantite_refusee, r.observation, :utilisateur
+                FROM receptions r
+                WHERE r.id = :reception AND r.quantite_refusee > 0
+                ON CONFLICT (reception_id) DO NOTHING
+                """).param("reception", receptionId).param("utilisateur", utilisateurId).update();
+
+        return jdbc.sql("SELECT numero FROM bons_retour WHERE reception_id = :reception")
+                .param("reception", receptionId).query(String.class).optional();
+    }
+
+    public Optional<Integer> receptionPourJeton(UUID jeton) {
+        return jdbc.sql("SELECT id FROM receptions WHERE jeton_saisie = :jeton")
+                .param("jeton", jeton).query(Integer.class).optional();
     }
 
     public boolean receptionDejaSaisie(UUID jeton) {
@@ -135,15 +261,20 @@ public class CommandeRepository {
 
     public void enregistrerReception(int commandeId, Integer produitId, String articleHorsCatalogue,
                                      int receptionnaireId, BigDecimal recue, BigDecimal acceptee,
+                                     BigDecimal quarantaine, BigDecimal surplusAcceptee,
                                      String observation, UUID jeton) {
+        BigDecimal refusee = recue.subtract(acceptee).subtract(quarantaine);
         jdbc.sql("""
                 INSERT INTO receptions (commande_id, produit_id, article_hors_catalogue, receptionnaire_id, quantite_recue,
-                                        quantite_acceptee, quantite_refusee, observation, jeton_saisie)
-                VALUES (:commande, :produit, :article, :utilisateur, :recue, :acceptee, :refusee, :observation, :jeton)
+                                        quantite_acceptee, quantite_refusee, quantite_quarantaine,
+                                        quantite_surplus_acceptee, observation, jeton_saisie)
+                VALUES (:commande, :produit, :article, :utilisateur, :recue, :acceptee, :refusee,
+                        :quarantaine, :surplus, :observation, :jeton)
                 ON CONFLICT (jeton_saisie) DO NOTHING
                 """).param("commande", commandeId).param("produit", produitId).param("article", articleHorsCatalogue)
                 .param("utilisateur", receptionnaireId)
-                .param("recue", recue).param("acceptee", acceptee).param("refusee", recue.subtract(acceptee))
+                .param("recue", recue).param("acceptee", acceptee).param("refusee", refusee)
+                .param("quarantaine", quarantaine).param("surplus", surplusAcceptee)
                 .param("observation", observation).param("jeton", jeton).update();
     }
 

@@ -62,6 +62,7 @@ INSERT INTO produits (nom, est_matiere_premiere, unite) VALUES
     ('Plastique', TRUE, 'kg'),
     ('Tissu', TRUE, 'metre'),
     ('Peinture', TRUE, 'litre');
+    
 INSERT INTO utilisateurs
     (nom, email, mot_de_passe_hash, departement_id, role_id)
 SELECT

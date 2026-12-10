@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bons de commande | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('commandes')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Bons de commande</h1>
+        </header>
+        <p th:if="${#lists.isEmpty(bonsCommande)}">Aucun bon de commande approuvé par la direction générale.</p>
+        <div class="table-besoins" th:unless="${#lists.isEmpty(bonsCommande)}"
+             role="region" aria-label="Bons de commande approuvés" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">N° de commande</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Prix unitaire (Ar)</th>
+                    <th scope="col">Montant total (Ar)</th>
+                    <th scope="col">Livraison (j)</th>
+                    <th scope="col">Statut</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${bonsCommande}">
+                    <th scope="row" th:text="${c.numero}"></th>
+                    <td th:text="${#temporals.format(c.dateCommande, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${c.fournisseur}"></td>
+                    <td th:text="${c.produit}"></td>
+                    <td th:text="${c.quantite.stripTrailingZeros().toPlainString() + ' ' + c.unite}"></td>
+                    <td th:text="${#numbers.formatDecimal(c.prixUnitaire, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${#numbers.formatDecimal(c.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${c.delaiLivraisonJours}"></td>
+                    <td th:switch="${c.statut}">
+                        <th:block th:case="'EN_ATTENTE_RECEPTION'">En attente de réception</th:block>
+                        <th:block th:case="'RECEPTION_PARTIELLE'">Réception partielle</th:block>
+                        <th:block th:case="'RECEPTION_COMPLETE'">Réception complète</th:block>
+                        <th:block th:case="'PAYEE'">Payée</th:block>
+                        <th:block th:case="*">Statut inconnu</th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>

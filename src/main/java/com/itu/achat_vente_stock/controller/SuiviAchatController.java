@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +21,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.itu.achat_vente_stock.service.PropositionService;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Controller
 @RequestMapping("/suivi-achats")
@@ -52,9 +52,15 @@ public class SuiviAchatController {
     public String receptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
         suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
         model.addAttribute("receptions", suivi.receptions());
-        model.addAttribute("commandesEnAttente", suivi.commandes().stream()
-                .filter(commande -> commande.resteALivrer().signum() > 0).toList());
+        model.addAttribute("commandesEnAttente", suivi.commandesAvecResteALivrer());
         return "suivi-receptions";
+    }
+
+    @GetMapping("/commandes")
+    public String commandes(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("bonsCommande", suivi.bonsCommande());
+        return "suivi-commandes";
     }
 
     @GetMapping("/receptions/nouveau")
@@ -72,11 +78,12 @@ public class SuiviAchatController {
                                         @RequestParam(defaultValue = "") String articleHorsCatalogue,
                                         @RequestParam BigDecimal quantiteRecue,
                                         @RequestParam(required = false) BigDecimal quantiteAcceptee,
+                                        @RequestParam(required = false, defaultValue = "0") BigDecimal quantiteQuarantaine,
                                         @RequestParam(defaultValue = "") String observation, @RequestParam UUID jetonSaisie,
                                         Model model, RedirectAttributes redirect) {
         try {
             suivi.enregistrerReception(utilisateurId, commandeId, produitId, articleHorsCatalogue,
-                    quantiteRecue, quantiteAcceptee, observation, jetonSaisie);
+                    quantiteRecue, quantiteAcceptee, quantiteQuarantaine, observation, jetonSaisie);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             renseignerFormulaire(model, commandeId);
             model.addAttribute("erreur", exception.getMessage());
@@ -84,6 +91,7 @@ public class SuiviAchatController {
             model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
             model.addAttribute("quantiteRecue", quantiteRecue.toString());
             model.addAttribute("quantiteAcceptee", quantiteAcceptee == null ? "" : quantiteAcceptee.toString());
+            model.addAttribute("quantiteQuarantaine", quantiteQuarantaine.toString());
             model.addAttribute("observation", observation);
             model.addAttribute("jetonSaisie", jetonSaisie);
             return "suivi-reception-form";
@@ -103,7 +111,7 @@ public class SuiviAchatController {
     public String nouvelleFacture(@SessionAttribute("utilisateurId") int utilisateurId,
                                    @RequestParam(required = false) Integer commandeId, Model model) {
         suivi.verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
-        renseignerFormulaire(model, commandeId);
+        renseignerFormulaireFacture(model, commandeId);
         return "suivi-facture-form";
     }
 
@@ -119,7 +127,7 @@ public class SuiviAchatController {
             suivi.enregistrerFacture(utilisateurId, commandeId, produitId, articleHorsCatalogue,
                     numero, dateFacture, quantiteFacturee, montant);
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            renseignerFormulaire(model, commandeId);
+            renseignerFormulaireFacture(model, commandeId);
             model.addAttribute("erreur", exception.getMessage());
             model.addAttribute("produitId", produitId);
             model.addAttribute("articleHorsCatalogue", articleHorsCatalogue);
@@ -133,8 +141,42 @@ public class SuiviAchatController {
         return "redirect:/suivi-achats/factures";
     }
 
+    @GetMapping("/retours")
+    public String retours(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        suivi.verifierRole(utilisateurId, SuiviAchatService.ROLE_MAGASINIER);
+        model.addAttribute("bonsRetour", suivi.bonsRetour());
+        return "suivi-retours";
+    }
+
+    @PostMapping("/retours/{receptionId}/generer")
+    public String genererBonRetour(@SessionAttribute("utilisateurId") int utilisateurId,
+                                   @org.springframework.web.bind.annotation.PathVariable int receptionId,
+                                   RedirectAttributes redirect) {
+        try {
+            String numero = suivi.genererBonRetour(utilisateurId, receptionId);
+            redirect.addFlashAttribute("message", "Bon de retour " + numero + " généré.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            redirect.addFlashAttribute("erreur", exception.getMessage());
+        }
+        return "redirect:/suivi-achats/retours";
+    }
+
+    @GetMapping("/receptions/etat")
+    public String etatReceptions(@SessionAttribute("utilisateurId") int utilisateurId, Model model) {
+        return receptions(utilisateurId, model);
+    }
+
     private void renseignerFormulaire(Model model, Integer commandeId) {
         var commandes = suivi.commandes();
+        model.addAttribute("commandes", commandes);
+        model.addAttribute("produits", suivi.produits());
+        model.addAttribute("commandeId", commandeId);
+        commandes.stream().filter(commande -> Integer.valueOf(commande.id()).equals(commandeId)).findFirst()
+                .ifPresent(commande -> model.addAttribute("produitId", commande.produitId()));
+    }
+
+    private void renseignerFormulaireFacture(Model model, Integer commandeId) {
+        var commandes = suivi.commandesPourFacture();
         model.addAttribute("commandes", commandes);
         model.addAttribute("produits", suivi.produits());
         model.addAttribute("commandeId", commandeId);

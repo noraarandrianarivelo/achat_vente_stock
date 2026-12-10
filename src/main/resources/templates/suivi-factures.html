@@ -27,6 +27,9 @@
                     <th scope="col">Article</th>
                     <th scope="col">Quantité facturée</th>
                     <th scope="col">Montant facturé (Ar)</th>
+                    <th scope="col">Prix facturé (Ar)</th>
+                    <th scope="col">Prix convenu (Ar)</th>
+                    <th scope="col">Quantité retournée</th>
                     <th scope="col">Paiement</th>
                     <th scope="col">Quantité autorisée</th>
                     <th scope="col">Montant autorisé (Ar)</th>
@@ -40,6 +43,9 @@
                     <td th:text="${f.produit ?: '—'}"></td>
                     <td th:text="${f.quantiteFacturee == null ? '—' : f.quantiteFacturee.stripTrailingZeros().toPlainString()}"></td>
                     <td th:text="${#numbers.formatDecimal(f.montant, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${#numbers.formatDecimal(f.prixUnitaireFacture(), 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${f.prixUnitaireCommande == null ? '—' : #numbers.formatDecimal(f.prixUnitaireCommande, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
+                    <td th:text="${f.quantiteRetournee.stripTrailingZeros().toPlainString()}"></td>
                     <td>
                         <strong th:switch="${f.statutPaiement.name()}">
                             <th:block th:case="'AUTORISE'">Autorisé</th:block>

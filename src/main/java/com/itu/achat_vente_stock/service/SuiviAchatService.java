@@ -12,11 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.itu.achat_vente_stock.entities.Produit;
 import com.itu.achat_vente_stock.repository.CommandeRepository;
+import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Facture;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement;
 import com.itu.achat_vente_stock.repository.ProduitRepository;
+import com.itu.achat_vente_stock.repository.StockRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
 
 @Service
@@ -27,12 +29,14 @@ public class SuiviAchatService {
     private final CommandeRepository commandes;
     private final ProduitRepository produits;
     private final UtilisateurRepository utilisateurs;
+    private final StockRepository stock;
 
     public SuiviAchatService(CommandeRepository commandes, ProduitRepository produits,
-                             UtilisateurRepository utilisateurs) {
+                             UtilisateurRepository utilisateurs, StockRepository stock) {
         this.commandes = commandes;
         this.produits = produits;
         this.utilisateurs = utilisateurs;
+        this.stock = stock;
     }
 
     public void verifierRole(int utilisateurId, String role) {
@@ -47,6 +51,10 @@ public class SuiviAchatService {
         return commandes.listerCommandes();
     }
 
+    public List<BonCommande> bonsCommande() {
+        return commandes.listerBonsCommande();
+    }
+
     public List<Produit> produits() {
         return produits.findAll(Sort.by("nom"));
     }
@@ -59,9 +67,20 @@ public class SuiviAchatService {
         return commandes.listerFactures();
     }
 
+    public List<CommandeRepository.BonRetour> bonsRetour() {
+        return commandes.listerBonsRetour();
+    }
+
+    public String genererBonRetour(int utilisateurId, int receptionId) {
+        verifierRole(utilisateurId, ROLE_MAGASINIER);
+        return commandes.creerBonRetourDepuisReception(receptionId, utilisateurId)
+                .orElseThrow(() -> new IllegalStateException("Cette réception ne contient aucune quantité à retourner."));
+    }
+
     @Transactional
     public void enregistrerReception(int utilisateurId, int commandeId, int produitId, String libelle,
-                                     BigDecimal recue, BigDecimal acceptee, String observation, UUID jeton) {
+                                     BigDecimal recue, BigDecimal acceptee, BigDecimal quarantaine,
+                                     String observation, UUID jeton) {
         verifierRole(utilisateurId, ROLE_MAGASINIER);
         var commande = commandes.verrouillerCommande(commandeId);
         if (commandes.receptionDejaSaisie(jeton)) {
@@ -69,24 +88,55 @@ public class SuiviAchatService {
         }
         String articleHorsCatalogue = verifierArticle(produitId, libelle);
         verifierNombre(recue, 9, 3, false, "Quantité reçue");
+        verifierNombre(quarantaine == null ? BigDecimal.ZERO : quarantaine, 9, 3, true, "Quantité en quarantaine");
+        if (quarantaine == null) {
+            quarantaine = BigDecimal.ZERO;
+        }
         observation = observation.strip();
         if (observation.length() > 1000) {
             throw new IllegalArgumentException("Limitez l'observation à 1000 caractères.");
         }
 
-        BigDecimal maximum = commande.produitId() == produitId
-                ? recue.min(commande.resteALivrer()) : BigDecimal.ZERO;
+        boolean articleConforme = commande.produitId() == produitId;
         if (acceptee == null) {
-            acceptee = maximum;
+            acceptee = articleConforme ? recue.min(commande.resteALivrer()) : BigDecimal.ZERO;
         }
         verifierNombre(acceptee, 9, 3, true, "Quantité acceptée");
-        if (acceptee.compareTo(maximum) > 0) {
-            throw new IllegalArgumentException("La quantité acceptée ne peut dépasser " + maximum.stripTrailingZeros()
-                    .toPlainString() + ". Seule la quantité conforme restant à livrer peut être acceptée.");
+
+        if (!articleConforme && quarantaine.signum() > 0) {
+            throw new IllegalArgumentException("Une quantité en quarantaine ne peut être saisie que pour le produit commandé.");
+        }
+        if (acceptee.add(quarantaine).compareTo(recue) > 0) {
+            throw new IllegalArgumentException("La somme des quantités acceptées et mises en quarantaine ne peut dépasser la quantité reçue.");
         }
 
+        BigDecimal refusee = recue.subtract(acceptee).subtract(quarantaine);
+        if (refusee.signum() < 0) {
+            throw new IllegalArgumentException("La quantité refusée ne peut pas être négative.");
+        }
+        if ((!articleConforme || refusee.signum() > 0 || quarantaine.signum() > 0) && observation.isBlank()) {
+            throw new IllegalArgumentException("Indiquez une observation pour les marchandises refusées, non conformes ou mises en quarantaine.");
+        }
+
+        BigDecimal surplus = articleConforme
+                ? acceptee.subtract(commande.resteALivrer()).max(BigDecimal.ZERO)
+                : BigDecimal.ZERO;
+
         commandes.enregistrerReception(commandeId, produitId == 0 ? null : produitId, articleHorsCatalogue,
-                utilisateurId, recue, acceptee, observation, jeton);
+                utilisateurId, recue, acceptee, quarantaine, surplus, observation, jeton);
+
+        if (refusee.signum() > 0) {
+            commandes.receptionPourJeton(jeton).ifPresent(receptionId ->
+                    commandes.creerBonRetourDepuisReception(receptionId, utilisateurId));
+        }
+
+        if (articleConforme && acceptee.signum() > 0) {
+            stock.crediter(produitId, acceptee);
+        }
+        if (articleConforme && quarantaine.signum() > 0) {
+            stock.mettreEnQuarantaine(produitId, quarantaine);
+        }
+
         commande = commandes.commande(commandeId);
         commandes.marquerReception(commande);
         rapprocherFactures(commande);
@@ -126,6 +176,20 @@ public class SuiviAchatService {
                 bloquer(facture, "L’article facturé diffère de l’article commandé.");
                 continue;
             }
+            if (facture.quantiteRetournee().signum() > 0
+                    && facture.quantiteFacturee().compareTo(disponible) > 0) {
+                bloquer(facture, "La facture dépasse les quantités acceptées après déduction des retours ("
+                        + facture.quantiteRetournee().stripTrailingZeros().toPlainString() + ").");
+                continue;
+            }
+            if (facture.prixUnitaireCommande() != null
+                    && facture.prixUnitaireFacture().compareTo(facture.prixUnitaireCommande()) != 0) {
+                bloquer(facture, "Le prix facturé ("
+                        + facture.prixUnitaireFacture().toPlainString()
+                        + " Ar) diffère du prix convenu ("
+                        + facture.prixUnitaireCommande().toPlainString() + " Ar).");
+                continue;
+            }
             if (commande.receptionEnregistree() && commande.quantiteAcceptee().signum() == 0) {
                 bloquer(facture, "Aucune marchandise conforme n’a été acceptée à la réception.");
                 continue;
@@ -135,16 +199,32 @@ public class SuiviAchatService {
                     bloquer(facture, "Les quantités réceptionnées sont déjà rapprochées d’autres factures.");
                 } else {
                     commandes.enregistrerRapprochement(facture.id(), StatutPaiement.EN_ATTENTE,
-                            BigDecimal.ZERO, BigDecimal.ZERO, null);
+                            BigDecimal.ZERO, BigDecimal.ZERO, "En attente de réception conforme.");
                 }
                 continue;
             }
+            if (facture.quantiteFacturee().compareTo(disponible) > 0
+                    && commande.resteALivrer().signum() > 0) {
+                BigDecimal quantite = disponible;
+                BigDecimal montantAutorise = facture.montant().multiply(quantite)
+                        .divide(facture.quantiteFacturee(), 2, RoundingMode.HALF_UP);
+                commandes.enregistrerRapprochement(facture.id(), StatutPaiement.PARTIEL,
+                        quantite, montantAutorise,
+                        "Facture supérieure aux quantités actuellement réceptionnées; reliquat en attente.");
+                disponible = disponible.subtract(quantite);
+                continue;
+            }
+            if (facture.quantiteFacturee().compareTo(disponible) > 0) {
+                bloquer(facture, "La facture dépasse la quantité réceptionnée et acceptée.");
+                continue;
+            }
             BigDecimal quantite = disponible.min(facture.quantiteFacturee());
-            BigDecimal montant = facture.montant().multiply(quantite)
+            BigDecimal montantAutorise = facture.montant().multiply(quantite)
                     .divide(facture.quantiteFacturee(), 2, RoundingMode.HALF_UP);
             StatutPaiement statut = quantite.compareTo(facture.quantiteFacturee()) == 0
                     ? StatutPaiement.AUTORISE : StatutPaiement.PARTIEL;
-            commandes.enregistrerRapprochement(facture.id(), statut, quantite, montant, null);
+            commandes.enregistrerRapprochement(facture.id(), statut, quantite,
+                    montantAutorise, null);
             disponible = disponible.subtract(quantite);
         }
     }
@@ -174,5 +254,15 @@ public class SuiviAchatService {
                 || (long) normalisee.precision() - normalisee.scale() > chiffresEntiers) {
             throw new IllegalArgumentException(champ + " invalide. Vérifiez la valeur et le nombre de décimales.");
         }
+    }
+
+    public List<Commande> commandesAvecResteALivrer() {
+        return commandes.listerCommandes().stream()
+                .filter(commande -> commande.resteALivrer().signum() > 0)
+                .toList();
+    }
+
+    public List<Commande> commandesPourFacture() {
+        return commandes.listerCommandesPourFacture();
     }
 }

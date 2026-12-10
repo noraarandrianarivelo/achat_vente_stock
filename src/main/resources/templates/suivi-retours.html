@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bons de retour | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('retours')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Bons de retour</h1>
+        </header>
+
+        <p class="message-besoin" th:if="${message}" th:text="${message}" role="status"></p>
+        <p class="erreur" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <p th:if="${#lists.isEmpty(bonsRetour)}">Aucun bon de retour généré.</p>
+
+        <div class="table-besoins" th:unless="${#lists.isEmpty(bonsRetour)}"
+             role="region" aria-label="Bons de retour" tabindex="0">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Bon de retour</th>
+                    <th scope="col">Bon de réception</th>
+                    <th scope="col">Bon de commande</th>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Motif</th>
+                    <th scope="col">Magasinier</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Statut</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${bonsRetour}">
+                    <th scope="row" th:text="${r.numero}"></th>
+                    <td th:text="${'BR-' + r.receptionId}"></td>
+                    <td th:text="${r.commande}"></td>
+                    <td th:text="${r.fournisseur}"></td>
+                    <td th:text="${r.produit}"></td>
+                    <td th:text="${r.quantite.stripTrailingZeros().toPlainString() + (r.unite == null ? '' : ' ' + r.unite)}"></td>
+                    <td th:text="${r.motif}"></td>
+                    <td th:text="${r.magasinier}"></td>
+                    <td th:text="${#temporals.format(r.dateRetour, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${r.statut == 'RESOLU' ? 'Résolu' : 'En attente'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+</body>
+</html>
