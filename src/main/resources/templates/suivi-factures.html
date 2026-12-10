@@ -34,6 +34,7 @@
                     <th scope="col">Quantité autorisée</th>
                     <th scope="col">Montant autorisé (Ar)</th>
                     <th scope="col">Reste à livrer</th>
+                    <th scope="col">Export</th>
                 </tr></thead>
                 <tbody>
                 <tr th:each="f : ${factures}" th:with="historique=${f.statutPaiement.name() == 'HISTORIQUE'}">
@@ -59,6 +60,10 @@
                     <td th:text="${historique ? '—' : f.quantiteAutorisee.stripTrailingZeros().toPlainString()}"></td>
                     <td th:text="${historique ? '—' : #numbers.formatDecimal(f.montantAutorise, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
                     <td th:text="${f.resteALivrer.stripTrailingZeros().toPlainString()}"></td>
+                    <td>
+                        <a class="lien-action" th:href="@{/suivi-achats/factures/{id}/pdf(id=${f.id})}"
+                           th:aria-label="${'Exporter en PDF la facture ' + f.numero}">Exporter en PDF</a>
+                    </td>
                 </tr>
                 </tbody>
             </table>

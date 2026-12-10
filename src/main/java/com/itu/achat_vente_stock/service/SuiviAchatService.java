@@ -67,6 +67,11 @@ public class SuiviAchatService {
         return commandes.listerFactures();
     }
 
+    public byte[] facturePdf(int utilisateurId, int factureId) {
+        verifierRole(utilisateurId, PropositionService.ROLE_FINANCE);
+        return FacturePdf.generer(commandes.facture(factureId));
+    }
+
     public List<CommandeRepository.BonRetour> bonsRetour() {
         return commandes.listerBonsRetour();
     }
