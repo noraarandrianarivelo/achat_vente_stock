@@ -348,6 +348,11 @@ public class CommandeRepository {
         return jdbc.sql(FACTURES + " ORDER BY f.date_enregistrement DESC, f.id DESC").query(Facture.class).list();
     }
 
+    public Facture facture(int id) {
+        return jdbc.sql(FACTURES + " WHERE f.id = :id").param("id", id).query(Facture.class).optional()
+                .orElseThrow(() -> new NoSuchElementException("Facture introuvable."));
+    }
+
     public List<Facture> facturesPourRapprochement(int commandeId) {
         // La date de saisie ne change pas quand une facture est antidatée.
         return jdbc.sql(FACTURES + " WHERE f.commande_id = :id ORDER BY f.id")

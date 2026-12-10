@@ -2,11 +2,14 @@ package com.itu.achat_vente_stock;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.NoSuchElementException;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +26,9 @@ import com.itu.achat_vente_stock.controller.SuiviAchatController;
 import com.itu.achat_vente_stock.repository.CommandeRepository.BonCommande;
 import com.itu.achat_vente_stock.repository.CommandeRepository.BonRetour;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Commande;
+import com.itu.achat_vente_stock.repository.CommandeRepository.Facture;
+import com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement;
+import com.itu.achat_vente_stock.service.PropositionService;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
 
@@ -33,6 +40,51 @@ class CommandeControllerTests {
 
     @MockitoBean
     private SuiviAchatService suivi;
+
+    @Test
+    void chaqueFacturePossedeSonBoutonExporterEnPdf() throws Exception {
+        when(suivi.factures()).thenReturn(List.of(
+                new Facture(42, "FAC-42", "BC-1", "Papier", 10, new BigDecimal("8"), new BigDecimal("96000.00"),
+                        LocalDate.of(2026, 12, 10), StatutPaiement.AUTORISE, new BigDecimal("8"),
+                        new BigDecimal("96000.00"), null, new BigDecimal("2"), new BigDecimal("12000.00"), BigDecimal.ZERO),
+                new Facture(43, "FAC-43", "BC-2", null, null, null, new BigDecimal("1000.00"),
+                        LocalDate.of(2026, 12, 9), StatutPaiement.HISTORIQUE, BigDecimal.ZERO,
+                        BigDecimal.ZERO, null, BigDecimal.ZERO, null, BigDecimal.ZERO)));
+
+        mvc.perform(get("/suivi-achats/factures").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("role", PropositionService.ROLE_FINANCE))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/suivi-achats/factures/42/pdf\"")))
+                .andExpect(content().string(containsString("href=\"/suivi-achats/factures/43/pdf\"")))
+                .andExpect(content().string(containsString("aria-label=\"Exporter en PDF la facture FAC-42\"")))
+                .andExpect(content().string(containsString("aria-label=\"Exporter en PDF la facture FAC-43\"")));
+        verify(suivi).verifierRole(5, PropositionService.ROLE_FINANCE);
+    }
+
+    @Test
+    void exportPdfTelechargeLaFactureDemandee() throws Exception {
+        byte[] pdf = "%PDF-1.4 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        when(suivi.facturePdf(5, 42)).thenReturn(pdf);
+
+        mvc.perform(get("/suivi-achats/factures/42/pdf").sessionAttr("utilisateurId", 5))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(content().bytes(pdf))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"facture-42.pdf\""))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        verify(suivi).facturePdf(5, 42);
+    }
+
+    @Test
+    void exportPdfRespecteConnexionDroitsEtFactureIntrouvable() throws Exception {
+        mvc.perform(get("/suivi-achats/factures/42/pdf")).andExpect(redirectedUrl("/login"));
+        doThrow(new SecurityException("Accès interdit.")).when(suivi).facturePdf(4, 42);
+        mvc.perform(get("/suivi-achats/factures/42/pdf").sessionAttr("utilisateurId", 4))
+                .andExpect(status().isForbidden());
+        when(suivi.facturePdf(5, 999)).thenThrow(new NoSuchElementException("Facture introuvable."));
+        mvc.perform(get("/suivi-achats/factures/999/pdf").sessionAttr("utilisateurId", 5))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     void afficheLesBonsDeCommandeApprouvesAuMagasinier() throws Exception {

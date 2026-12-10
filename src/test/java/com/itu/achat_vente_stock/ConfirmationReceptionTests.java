@@ -56,6 +56,25 @@ class ConfirmationReceptionTests {
     }
 
     @Test
+    void exportPdfReserveALaFinanceEtRefuseLesFacturesInexistantes() {
+        var facture = new CommandeRepository.Facture(42, "FAC-42", "BC-1", "Papier", 10,
+                new BigDecimal("8"), new BigDecimal("96000.00"), LocalDate.of(2026, 12, 10),
+                CommandeRepository.StatutPaiement.AUTORISE, new BigDecimal("8"), new BigDecimal("96000.00"),
+                null, new BigDecimal("2"), new BigDecimal("12000.00"), BigDecimal.ZERO);
+        when(commandes.facture(42)).thenReturn(facture);
+
+        assertThrows(SecurityException.class, () -> service.facturePdf(4, 42));
+        assertThrows(SecurityException.class, () -> service.facturePdf(6, 42));
+        org.mockito.Mockito.verify(commandes, org.mockito.Mockito.never()).facture(42);
+        byte[] pdf = service.facturePdf(5, 42);
+        org.junit.jupiter.api.Assertions.assertTrue(new String(pdf, java.nio.charset.StandardCharsets.ISO_8859_1)
+                .startsWith("%PDF-1.4"));
+        verify(commandes).facture(42);
+        when(commandes.facture(999)).thenThrow(new java.util.NoSuchElementException("Facture introuvable."));
+        assertThrows(java.util.NoSuchElementException.class, () -> service.facturePdf(5, 999));
+    }
+
+    @Test
     void receptionPartielleAjouteSeulementLaQuantiteAccepteeAuStock() {
         var commande = new Commande(1, "BC-1", "Fournisseur A", 10, "Souris", "piece",
                 new BigDecimal("10"), BigDecimal.ZERO, false);
