@@ -97,7 +97,7 @@ public class BesoinService {
     }
 
     @Transactional
-    public void creer(Integer utilisateurId, Integer produitId, BigDecimal quantite,
+    public Besoin creer(Integer utilisateurId, Integer produitId, BigDecimal quantite,
                       LocalDate dateSouhaitee, String motifDemande) {
         if (produitId == null || quantite == null || dateSouhaitee == null
                 || motifDemande == null || motifDemande.isBlank()) {
@@ -115,6 +115,6 @@ public class BesoinService {
         if (produit.isMatierePremiere() && !"Achats".equalsIgnoreCase(demandeur.getDepartement().getNom())) {
             throw new IllegalArgumentException("Seul le département Achats peut demander des matières premières.");
         }
-        besoins.save(new Besoin(demandeur, produit, quantite, dateSouhaitee, motifDemande.strip()));
+        return besoins.save(new Besoin(demandeur, produit, quantite, dateSouhaitee, motifDemande.strip()));
     }
 }

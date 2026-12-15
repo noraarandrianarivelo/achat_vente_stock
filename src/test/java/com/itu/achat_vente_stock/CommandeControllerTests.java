@@ -9,6 +9,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,6 +34,7 @@ import com.itu.achat_vente_stock.repository.CommandeRepository.StatutPaiement;
 import com.itu.achat_vente_stock.service.PropositionService;
 import com.itu.achat_vente_stock.repository.CommandeRepository.Reception;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
+import com.itu.achat_vente_stock.service.FactureMailService;
 
 @WebMvcTest(SuiviAchatController.class)
 class CommandeControllerTests {
@@ -41,8 +45,11 @@ class CommandeControllerTests {
     @MockitoBean
     private SuiviAchatService suivi;
 
+    @MockitoBean
+    private FactureMailService mails;
+
     @Test
-    void chaqueFacturePossedeSonBoutonExporterEnPdf() throws Exception {
+    void chaqueFacturePossedeSesActionsPdfEtEmail() throws Exception {
         when(suivi.factures()).thenReturn(List.of(
                 new Facture(42, "FAC-42", "BC-1", "Papier", 10, new BigDecimal("8"), new BigDecimal("96000.00"),
                         LocalDate.of(2026, 12, 10), StatutPaiement.AUTORISE, new BigDecimal("8"),
@@ -56,6 +63,10 @@ class CommandeControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/suivi-achats/factures/42/pdf\"")))
                 .andExpect(content().string(containsString("href=\"/suivi-achats/factures/43/pdf\"")))
+                .andExpect(content().string(containsString("href=\"/suivi-achats/factures/42/email\"")))
+                .andExpect(content().string(containsString("href=\"/suivi-achats/factures/43/email\"")))
+                .andExpect(content().string(containsString("aria-label=\"Partager par email la facture FAC-42\"")))
+                .andExpect(content().string(containsString("aria-label=\"Partager par email la facture FAC-43\"")))
                 .andExpect(content().string(containsString("aria-label=\"Exporter en PDF la facture FAC-42\"")))
                 .andExpect(content().string(containsString("aria-label=\"Exporter en PDF la facture FAC-43\"")));
         verify(suivi).verifierRole(5, PropositionService.ROLE_FINANCE);
@@ -84,6 +95,85 @@ class CommandeControllerTests {
         when(suivi.facturePdf(5, 999)).thenThrow(new NoSuchElementException("Facture introuvable."));
         mvc.perform(get("/suivi-achats/factures/999/pdf").sessionAttr("utilisateurId", 5))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void partageEmailAfficheUnMessageModifiableEtLaPieceJointeSansEnvoyer() throws Exception {
+        when(suivi.facture(5, 42)).thenReturn(factureEmail());
+
+        mvc.perform(get("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("role", PropositionService.ROLE_FINANCE).sessionAttr("jetonAchat", "csrf"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/suivi-achats/factures/42/email\"")))
+                .andExpect(content().string(containsString("type=\"email\"")))
+                .andExpect(content().string(containsString("name=\"jeton\" value=\"csrf\"")))
+                .andExpect(content().string(containsString("Veuillez trouver ci-joint la facture FAC-42 pour la commande BC-1.")))
+                .andExpect(content().string(containsString("facture-42.pdf")))
+                .andExpect(content().string(containsString("Confirmer et envoyer")));
+        verifyNoInteractions(mails);
+    }
+
+    @Test
+    void confirmationEmailEnvoieLaFactureEtRedirigeAvecUnSucces() throws Exception {
+        var facture = factureEmail();
+        when(suivi.facture(5, 42)).thenReturn(facture);
+
+        mvc.perform(post("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("jetonAchat", "csrf").param("jeton", "csrf")
+                        .param("destinataire", "client@example.com").param("contenu", "Voici votre facture personnalisée."))
+                .andExpect(redirectedUrl("/suivi-achats/factures"))
+                .andExpect(flash().attribute("message", "Facture envoyée par email à client@example.com."));
+        verify(mails).envoyer(facture, "client@example.com", "Voici votre facture personnalisée.");
+    }
+
+    @Test
+    void emailInvalideOuErreurSmtpConserveLeBrouillonSansAnnoncerDeSucces() throws Exception {
+        var facture = factureEmail();
+        when(suivi.facture(5, 42)).thenReturn(facture);
+        for (RuntimeException erreur : List.of(new IllegalArgumentException("Adresse invalide."),
+                new IllegalStateException("Envoi impossible."))) {
+            doThrow(erreur).when(mails).envoyer(facture, "client@example.com", "<b>Mon message</b>");
+            mvc.perform(post("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 5)
+                            .sessionAttr("jetonAchat", "csrf").param("jeton", "csrf")
+                            .param("destinataire", "client@example.com").param("contenu", "<b>Mon message</b>"))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("erreur", erreur.getMessage()))
+                    .andExpect(model().attribute("destinataire", "client@example.com"))
+                    .andExpect(model().attribute("contenu", "<b>Mon message</b>"))
+                    .andExpect(content().string(containsString("&lt;b&gt;Mon message&lt;/b&gt;")))
+                    .andExpect(flash().attributeCount(0));
+        }
+    }
+
+    @Test
+    void partageEmailExigeConnexionRoleFinanceJetonEtFactureExistante() throws Exception {
+        mvc.perform(get("/suivi-achats/factures/42/email")).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/suivi-achats/factures/42/email")).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("jetonAchat", "csrf")).andExpect(status().isForbidden());
+        mvc.perform(post("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("jetonAchat", "csrf").param("jeton", "incorrect"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(suivi);
+        when(suivi.facture(4, 42)).thenThrow(new SecurityException("Accès interdit."));
+        when(suivi.facture(5, 999)).thenThrow(new NoSuchElementException("Facture introuvable."));
+        mvc.perform(get("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 4))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/suivi-achats/factures/42/email").sessionAttr("utilisateurId", 4)
+                        .sessionAttr("jetonAchat", "csrf").param("jeton", "csrf"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/suivi-achats/factures/999/email").sessionAttr("utilisateurId", 5))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/suivi-achats/factures/999/email").sessionAttr("utilisateurId", 5)
+                        .sessionAttr("jetonAchat", "csrf").param("jeton", "csrf"))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(mails);
+    }
+
+    private Facture factureEmail() {
+        return new Facture(42, "FAC-42", "BC-1", null, null, null, new BigDecimal("1000.00"),
+                LocalDate.of(2026, 12, 9), StatutPaiement.HISTORIQUE, BigDecimal.ZERO,
+                BigDecimal.ZERO, null, BigDecimal.ZERO, null, BigDecimal.ZERO);
     }
 
     @Test

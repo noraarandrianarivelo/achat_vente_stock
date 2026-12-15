@@ -39,6 +39,7 @@ import com.itu.achat_vente_stock.repository.ProduitRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
 import com.itu.achat_vente_stock.repository.ValidationBesoinRepository;
 import com.itu.achat_vente_stock.service.BesoinService;
+import com.itu.achat_vente_stock.service.BesoinMailService;
 
 @WebMvcTest(BesoinController.class)
 @Import(BesoinService.class)
@@ -58,6 +59,9 @@ class ValidationBesoinControllerTests {
 
     @MockitoBean
     private ValidationBesoinRepository validations;
+
+    @MockitoBean
+    private BesoinMailService mails;
 
     private final Departement departement = new Departement(2, "IT");
     private final Utilisateur demandeur = new Utilisateur(1, "Jean", "jean@test.com", "hash",

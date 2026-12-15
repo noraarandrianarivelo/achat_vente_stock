@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.itu.achat_vente_stock.service.PropositionService;
+import com.itu.achat_vente_stock.service.FactureMailService;
 import com.itu.achat_vente_stock.service.SuiviAchatService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,9 +33,11 @@ import jakarta.servlet.http.HttpServletRequest;
 public class SuiviAchatController {
 
     private final SuiviAchatService suivi;
+    private final FactureMailService mails;
 
-    public SuiviAchatController(SuiviAchatService suivi) {
+    public SuiviAchatController(SuiviAchatService suivi, FactureMailService mails) {
         this.suivi = suivi;
+        this.mails = mails;
     }
 
     @ModelAttribute
@@ -125,6 +128,36 @@ public class SuiviAchatController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                 .header("Content-Disposition", "attachment; filename=\"facture-" + factureId + ".pdf\"")
                 .body(pdf);
+    }
+
+    @GetMapping("/factures/{factureId}/email")
+    public String partagerFacture(@SessionAttribute("utilisateurId") int utilisateurId,
+                                   @PathVariable int factureId, Model model) {
+        var facture = suivi.facture(utilisateurId, factureId);
+        model.addAttribute("facture", facture);
+        model.addAttribute("contenu", "Bonjour,\n\nVeuillez trouver ci-joint la facture " + facture.numero()
+                + " pour la commande " + facture.commande() + ".\n\nCordialement.");
+        return "suivi-facture-email";
+    }
+
+    @PostMapping("/factures/{factureId}/email")
+    public String envoyerFacture(@SessionAttribute("utilisateurId") int utilisateurId,
+                                  @PathVariable int factureId,
+                                  @RequestParam(defaultValue = "") String destinataire,
+                                  @RequestParam(defaultValue = "") String contenu,
+                                  Model model, RedirectAttributes redirect) {
+        var facture = suivi.facture(utilisateurId, factureId);
+        try {
+            mails.envoyer(facture, destinataire, contenu);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            model.addAttribute("facture", facture);
+            model.addAttribute("destinataire", destinataire);
+            model.addAttribute("contenu", contenu);
+            model.addAttribute("erreur", exception.getMessage());
+            return "suivi-facture-email";
+        }
+        redirect.addFlashAttribute("message", "Facture envoyée par email à " + destinataire.strip() + ".");
+        return "redirect:/suivi-achats/factures";
     }
 
     @PostMapping("/factures")
