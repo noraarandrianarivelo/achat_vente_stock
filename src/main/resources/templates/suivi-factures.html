@@ -34,7 +34,7 @@
                     <th scope="col">Quantité autorisée</th>
                     <th scope="col">Montant autorisé (Ar)</th>
                     <th scope="col">Reste à livrer</th>
-                    <th scope="col">Export</th>
+                    <th scope="col">Actions</th>
                 </tr></thead>
                 <tbody>
                 <tr th:each="f : ${factures}" th:with="historique=${f.statutPaiement.name() == 'HISTORIQUE'}">
@@ -63,6 +63,8 @@
                     <td>
                         <a class="lien-action" th:href="@{/suivi-achats/factures/{id}/pdf(id=${f.id})}"
                            th:aria-label="${'Exporter en PDF la facture ' + f.numero}">Exporter en PDF</a>
+                        <a class="lien-action" th:href="@{/suivi-achats/factures/{id}/email(id=${f.id})}"
+                           th:aria-label="${'Partager par email la facture ' + f.numero}">Partager par email</a>
                     </td>
                 </tr>
                 </tbody>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Partager une facture par email | AVS</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/styleuser.css}">
+</head>
+<body>
+<div class="profil-layout">
+    <aside th:replace="~{direction-navigation :: navigation('factures')}"></aside>
+    <main class="profil-main">
+        <header class="profil-header">
+            <h1>Partager une facture par email</h1>
+            <a th:href="@{/suivi-achats/factures}">Retour aux factures</a>
+        </header>
+        <p class="message-besoin" th:if="${erreur}" th:text="${erreur}" role="alert"></p>
+        <section class="besoin-card" aria-label="Email de la facture">
+            <p>Facture <strong th:text="${facture.numero}"></strong> — commande <span th:text="${facture.commande}"></span></p>
+            <p>Pièce jointe :
+                <a th:href="@{/suivi-achats/factures/{id}/pdf(id=${facture.id})}"
+                   th:text="${'facture-' + facture.id + '.pdf'}"></a>
+            </p>
+            <form class="besoin-form" method="post" th:action="@{/suivi-achats/factures/{id}/email(id=${facture.id})}">
+                <input type="hidden" name="jeton" th:value="${session.jetonAchat}">
+                <div class="form-group">
+                    <label for="destinataire">Adresse email du destinataire</label>
+                    <input id="destinataire" name="destinataire" type="email" maxlength="254" required
+                           th:value="${destinataire}">
+                </div>
+                <div class="form-group">
+                    <label for="contenu">Message</label>
+                    <textarea id="contenu" name="contenu" rows="8" maxlength="10000" required
+                              th:text="${contenu}"></textarea>
+                </div>
+                <button type="submit">Confirmer et envoyer</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

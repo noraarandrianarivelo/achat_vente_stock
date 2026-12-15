@@ -1,11 +1,13 @@
 package com.itu.achat_vente_stock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -25,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Sort;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,6 +43,7 @@ import com.itu.achat_vente_stock.repository.ProduitRepository;
 import com.itu.achat_vente_stock.repository.UtilisateurRepository;
 import com.itu.achat_vente_stock.repository.ValidationBesoinRepository;
 import com.itu.achat_vente_stock.service.BesoinService;
+import com.itu.achat_vente_stock.service.BesoinMailService;
 
 @WebMvcTest(BesoinController.class)
 @Import(BesoinService.class)
@@ -60,6 +64,9 @@ class BesoinControllerTests {
     @MockitoBean
     private ValidationBesoinRepository validations;
 
+    @MockitoBean
+    private BesoinMailService mails;
+
     private final Produit produit = new Produit(4, "Papier", "paquet", false);
     private final Produit matierePremiere = new Produit(5, "Farine", "kg", true);
     private final Utilisateur utilisateur = new Utilisateur(1, "Jean", "jean@test.com", "hash",
@@ -69,6 +76,7 @@ class BesoinControllerTests {
 
     @BeforeEach
     void donnees() {
+        when(besoins.save(any(Besoin.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(produits.findAll(Sort.by("nom"))).thenReturn(List.of(produit, matierePremiere));
         when(produits.findByEstMatierePremiereFalse(Sort.by("nom"))).thenReturn(List.of(produit));
         when(produits.findById(4)).thenReturn(Optional.of(produit));
@@ -122,6 +130,7 @@ class BesoinControllerTests {
         assertThat(besoin.getDateSouhaitee()).isEqualTo(LocalDate.of(2026, 12, 20));
         assertThat(besoin.getMotifDemande()).isEqualTo("Documents du service");
         assertThat(besoin.getStatut()).isEqualTo("ENVOYE");
+        verify(mails).notifierChefs(besoin);
     }
 
     @Test
@@ -135,7 +144,18 @@ class BesoinControllerTests {
                     .andExpect(content().string(containsString("Documents")))
                     .andExpect(content().string(containsString("2026-12-20")));
         }
-        verifyNoInteractions(besoins);
+        verifyNoInteractions(besoins, mails);
+    }
+
+    @Test
+    void echecEnregistrementNeDeclencheAucuneNotification() {
+        when(besoins.save(any(Besoin.class))).thenThrow(new DataAccessResourceFailureException("Base indisponible"));
+
+        assertThatThrownBy(() -> mvc.perform(post("/besoins").sessionAttr("utilisateurId", 1)
+                        .param("produitId", "4").param("quantite", "2")
+                        .param("dateSouhaitee", "2026-12-20").param("motifDemande", "Documents")))
+                .hasRootCauseInstanceOf(DataAccessResourceFailureException.class);
+        verifyNoInteractions(mails);
     }
 
     @Test

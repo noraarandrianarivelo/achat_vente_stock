@@ -16,14 +16,17 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.itu.achat_vente_stock.service.BesoinService;
+import com.itu.achat_vente_stock.service.BesoinMailService;
 
 @Controller
 public class BesoinController {
 
     private final BesoinService besoinService;
+    private final BesoinMailService mails;
 
-    public BesoinController(BesoinService besoinService) {
+    public BesoinController(BesoinService besoinService, BesoinMailService mails) {
         this.besoinService = besoinService;
+        this.mails = mails;
     }
 
     @GetMapping("/besoins/en-attente")
@@ -104,7 +107,8 @@ public class BesoinController {
             return "redirect:/login";
         }
         try {
-            besoinService.creer(utilisateurId, produitId, quantite, dateSouhaitee, motifDemande);
+            var besoin = besoinService.creer(utilisateurId, produitId, quantite, dateSouhaitee, motifDemande);
+            mails.notifierChefs(besoin);
             return "redirect:/besoins/nouveau?cree";
         } catch (IllegalArgumentException exception) {
             model.addAttribute("erreur", exception.getMessage());
